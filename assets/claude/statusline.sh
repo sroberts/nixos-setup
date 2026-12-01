@@ -83,7 +83,7 @@ dim='\033[2m'
 reset='\033[0m'
 
 # Nerd Font glyphs (JetBrainsMono Nerd Font — set system-wide in
-# configuration.nix and as ghostty's font-family, so these resolve in the
+# profiles/desktop.nix and as ghostty's font-family, so these resolve in the
 # terminal Claude Code runs in). All are Font Awesome / Devicons codepoints,
 # present in every Nerd Font build rather than the patchier Material set.
 #

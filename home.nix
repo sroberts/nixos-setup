@@ -637,7 +637,7 @@ let
     name = "open-link";
     runtimeInputs = [
       osConfig.programs.niri.package
-      pkgs.chromium # same derivation configuration.nix installs
+      pkgs.chromium # same derivation profiles/desktop.nix installs
       pkgs.jq
     ];
     text = ''
@@ -771,7 +771,7 @@ let
           ;;
         "Run backup now")
           # The unit is gated on ConditionPathIsMountPoint=/mnt/backup
-          # (configuration.nix), so without the drive `systemctl start`
+          # (profiles/desktop.nix), so without the drive `systemctl start`
           # "succeeds" by skipping. Check first so that isn't reported as a
           # backup. Blocking start, so the result notification is real.
           if ! mountpoint -q /mnt/backup; then
@@ -2470,7 +2470,7 @@ let
   # It pins `--profile-directory=Default` so the app-id suffix is always
   # "-Default" (and the windows share the main profile's logins and the
   # policy-installed extensions). pkgs.chromium is the same derivation
-  # configuration.nix installs system-wide — one nixpkgs in the closure — so
+  # profiles/desktop.nix installs system-wide — one nixpkgs in the closure — so
   # this is not a second Chromium. Errors go to notify-send because it runs
   # from a launcher with no terminal to print to.
   webappLaunch = pkgs.writeShellApplication {
@@ -2620,7 +2620,7 @@ let
   # stop a switch, so they don't stop this either.
   #
   # The repo path comes from NH_FLAKE (set by programs.nh.flake in
-  # configuration.nix), so there is one place that says where the repo
+  # profiles/base.nix), so there is one place that says where the repo
   # lives; $HOME/nixos-setup is the fallback for a shell that predates the
   # rebuild that introduced the variable.
   #
@@ -2959,7 +2959,7 @@ in
     };
   };
 
-  # Hermes' model: qwen3.6:35b-a3b on the local Ollama (configuration.nix
+  # Hermes' model: qwen3.6:35b-a3b on the local Ollama (profiles/desktop.nix
   # pulls it, and gemma4:26b-a4b as the alternative; swap `default` to try
   # it). Hermes has no separate local-Ollama provider; `custom` with
   # Ollama's OpenAI-compatible /v1 endpoint and no key is upstream's way.
@@ -3243,7 +3243,7 @@ in
       # control-center tile. The binds below drive it through
       # `noctalia msg plugin noctalia/screen_recorder:service all toggle <source>`.
       # The recorder itself, plus the setcap KMS helper it needs, comes from
-      # programs.gpu-screen-recorder in configuration.nix. slurp (region
+      # programs.gpu-screen-recorder in profiles/desktop.nix. slurp (region
       # picker) is in home.packages.
       #
       # NOT Nix-pinned: plugin code comes from the built-in `official` git
@@ -3377,7 +3377,7 @@ in
   # niri config. Note the namespace: niri-nix uses
   # `wayland.windowManager.niri.*` on the home-manager side, where niri-flake
   # used `programs.niri.*`. The NixOS side is still `programs.niri.*` (see
-  # configuration.nix).
+  # profiles/desktop.nix).
   #
   # `settings` is NOT niri-flake's typed schema: it's freeform RFC 42 and
   # maps 1:1 onto KDL nodes — attr = node, `_args` = arguments, `_props` =
@@ -3460,7 +3460,7 @@ in
     # `noctalia msg --help` lists every command.
     # Lock on lid close, whatever the power source. On battery logind
     # suspends on lid close and swayidle's before-sleep hook already locks —
-    # but on AC HandleLidSwitchExternalPower = "ignore" (configuration.nix),
+    # but on AC HandleLidSwitchExternalPower = "ignore" (profiles/desktop.nix),
     # so nothing sleeps and before-sleep never fires. Without this a closed,
     # plugged-in laptop sat UNLOCKED until the 10-min idle lock. On battery
     # the two locks race harmlessly: locking an already-locked session is a
@@ -3970,7 +3970,7 @@ in
   #   - SUSPEND-THEN-HIBERNATE (15 min): [idle.behavior.hibernate] timeout=900
   #     running `suspend-unless-on-ac` as a user command. On battery that is
   #     `systemctl suspend-then-hibernate`: suspends to RAM, then hibernates
-  #     after HibernateDelaySec (3h, configuration.nix) — hibernate at 3h 15m
+  #     after HibernateDelaySec (3h, profiles/desktop.nix) — hibernate at 3h 15m
   #     total. On AC it exits 0 without sleeping, so a plugged-in machine
   #     stays up indefinitely. The lock step above still runs either way.
   #     A `keepawake` sleep inhibitor (let block; Mod+Alt+I) makes logind
@@ -4020,7 +4020,7 @@ in
   #   - The key is read by voxtype's built-in evdev listener, not a niri
   #     bind. niri binds fire on key PRESS only (no release event, so no
   #     hold-to-talk), and niri can't bind a bare modifier key. evdev needs the
-  #     `input` group (users.users.sroberts in configuration.nix). That
+  #     `input` group (users.users.sroberts in profiles/desktop.nix). That
   #     means any process of ours could read raw keyboard events — the same
   #     trade-off OpenWhispr's listener already made.
   #   - Right Ctrl is still an ordinary modifier, so Right-Ctrl+<key> shortcuts
@@ -4089,7 +4089,7 @@ in
   # :47825 at this machine's MagicDNS name, with a certificate from
   # `tailscale cert` (sign in with `tally web`). The firewall openings and
   # the Tailscale operator setting the certificate needs are in
-  # configuration.nix.
+  # profiles/desktop.nix and profiles/base.nix.
   systemd.user.services.tally = {
     Unit.Description = "tally: herdr agent status for the vibepads";
     Service = {
@@ -4257,7 +4257,7 @@ in
     tally
 
     # Update tooling (see os-update / os-diff in the let block; nh itself is
-    # programs.nh in configuration.nix). On PATH as well as in the scripts'
+    # programs.nh in profiles/base.nix). On PATH as well as in the scripts'
     # runtimeInputs so they work by hand too:
     #   nom build .#…          readable build progress (nix-output-monitor)
     #   nvd diff OLD NEW       package-level diff of two system closures
@@ -4319,7 +4319,7 @@ in
   #     command that isn't installed prints which nixpkgs attribute(s)
   #     provide it instead of a bare "command not found". This is the only
   #     handler: NixOS's own programs.command-not-found is disabled in
-  #     configuration.nix (it reads a channel-built programs.sqlite that a
+  #     profiles/base.nix (it reads a channel-built programs.sqlite that a
   #     flake system doesn't have).
   #   - comma: `, cowsay hi` looks the binary up in the index and runs it via
   #     `nix shell` without installing anything. The module's wrapper bakes
@@ -4414,7 +4414,7 @@ in
 
   # lazygit — git TUI. Colors take YAML list form: [hex, "bold"] etc.
   # nerdFontsVersion = "3" to match the JetBrainsMono Nerd Font shipped
-  # in configuration.nix.
+  # in profiles/desktop.nix.
   programs.lazygit = {
     enable = true;
     settings = {
@@ -4471,7 +4471,7 @@ in
 
   # mise for per-project runtime pins (python/node/go)
   #
-  # nix-ld (in configuration.nix) is what makes mise's pre-built binaries
+  # nix-ld (in profiles/desktop.nix) is what makes mise's pre-built binaries
   # runnable on NixOS at all — without it the linker path under /lib64
   # 404s and nothing launches. The settings below tune *which* pre-built
   # binaries mise reaches for.
@@ -4512,7 +4512,7 @@ in
   # `use flake` with a cached one: the evaluated env is kept in .direnv/ and
   # GC-rooted, so re-entering is instant and `nix-collect-garbage` doesn't
   # pull the shell out from under an open project. (.direnv/ is already in
-  # the restic excludes in configuration.nix.)
+  # the restic excludes in profiles/desktop.nix.)
   #
   # Coexistence with mise (above) — both hook zsh's prompt and both edit PATH,
   # so the split is by intent: mise owns the *global* default toolchains
@@ -5523,7 +5523,7 @@ in
       - [ ] Register Typora license
       - [ ] Pick Typora theme: Themes → Noctalia (renamed from "Noctalia Mono" —
             re-pick it if Typora still has the old name selected)
-      - [ ] Chromium extensions: sign in to 1Password / Obsidian Web Clipper / Instapaper (the extensions install themselves via configuration.nix)
+      - [ ] Chromium extensions: sign in to 1Password / Obsidian Web Clipper / Instapaper (the extensions install themselves via profiles/desktop.nix)
       - [ ] Sign in to Slack, Discord, Signal, Zoom
       - [ ] AnythingLLM Desktop: first launch → Settings → LLM Preference → **Ollama** → Base URL `http://localhost:11434`, then pick a model from `ollama list` (e.g. `gpt-oss:20b`). Data lives under `~/.config/AnythingLLM/` (or `~/.local/share/AnythingLLM/`); nothing is stored in the Nix store.
       - [ ] wishlist Tailscale discovery: run `wishlist-ts-setup`. It points you at
@@ -5574,7 +5574,7 @@ in
             (both write to their own ~/.cache dirs — no root; skip if you don't use those MCPs).
       - [ ] Crush's GitHub MCP authenticates via `gh auth token`, so run `gh auth login` (see the GitHub sign-in TODO above) before first launch — otherwise the MCP will 401.
       - [ ] `sudo fwupdmgr update` for BIOS/EC firmware
-      - [ ] Set up the backup drive (see the Backups section in configuration.nix).
+      - [ ] Set up the backup drive (see the Backups section in profiles/desktop.nix).
             Two manual steps Nix can't own — a physical disk, and a secret:
             1. Label an external drive `timemachine` (ERASES IT):
                  `sudo mkfs.ext4 -L timemachine /dev/sdX1`

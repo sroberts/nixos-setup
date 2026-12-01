@@ -1,0 +1,131 @@
+# Base system configuration shared by every host (desktops, laptops, servers;
+# both x86_64-linux and aarch64-linux).
+#
+# Everything here is hardware- and role-agnostic: Nix/GC policy, locale/tz,
+# Tailscale, key-only SSH, zsh, the `sroberts` user, and core CLI utilities.
+# Role-specific config lives in profiles/desktop.nix and profiles/server.nix.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+{
+  ############################################################
+  # Nix / nixpkgs
+  ############################################################
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
+  # Default download buffer is 1 MiB, which fills constantly on big builds
+  # (first install, niri/noctalia/claude-code together). 256 MiB silences the
+  # "download buffer is full" warnings without meaningful memory cost.
+  nix.settings.download-buffer-size = 256 * 1024 * 1024;
+  # Weekly GC keeps /nix/store bounded; the 30-day window preserves enough
+  # rollback headroom for a bad kernel or flake bump.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
+  # nh — friendlier front end for nixos-rebuild (`nh os switch` builds with
+  # nix-output-monitor, shows a package diff, then elevates). `flake` sets
+  # NH_FLAKE, so `nh os switch` needs no `.#<host>` and `os-update` (home.nix)
+  # reads the same variable to find the repo — one place says where the
+  # checkout lives.
+  #
+  # nh.clean stays OFF on purpose: nix.gc above already collects weekly, and
+  # running two GC timers is exactly what the nh module warns about. nix.gc's
+  # age-based `--delete-older-than 30d` is the policy this repo wants (it
+  # pairs with bootloader configurationLimit), so there is nothing to gain by
+  # swapping it for `nh clean all --keep-since`.
+  programs.nh = {
+    enable = true;
+    flake = "${config.users.users.sroberts.home}/nixos-setup";
+  };
+  nixpkgs.config.allowUnfree = true; # lmstudio, typora, 1password, spotify
+  system.stateVersion = lib.mkDefault "26.05";
+
+  ############################################################
+  # Locale + timezone
+  # America/New_York follows EST/EDT (DST-aware). en_US.UTF-8 gives
+  # imperial measurement units, US paper sizes, etc.
+  ############################################################
+  time.timeZone = "America/New_York";
+  i18n.defaultLocale = "en_US.UTF-8";
+
+  ############################################################
+  # Tailscale + SSH
+  ############################################################
+  # networking.hostName is set per-host in hosts/<hostname>/default.nix.
+  services.tailscale.enable = true;
+  # Allow `sroberts` to run `tailscale` commands (including `tailscale cert`
+  # and `tailscale up`) without sudo.
+  services.tailscale.extraSetFlags = [ "--operator=sroberts" ];
+
+  # SSH, keys only (no passwords, no root); allowed public keys are on
+  # users.users.sroberts.openssh.authorizedKeys below. Whether port 22 is open
+  # on LAN is decided per profile (profiles/desktop.nix keeps it tailscale0-only;
+  # profiles/server.nix opens LAN SSH for headless bringup and recovery).
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      AllowUsers = [ "sroberts" ];
+    };
+  };
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
+
+  ############################################################
+  # Shell
+  ############################################################
+  programs.zsh.enable = true;
+  environment.shells = [ pkgs.zsh ];
+
+  # NixOS's built-in command-not-found looks commands up in the
+  # programs.sqlite that ships with a nixos *channel*; a flake system has no
+  # channel, so it can only ever answer "not found". The zsh handler comes
+  # from nix-index instead (prebuilt database via nix-index-database, set up
+  # in home-manager). Disabled explicitly — not left to whatever nixpkgs
+  # defaults to — so /etc/zshrc can never define a second, broken
+  # command_not_found_handler competing with home-manager's.
+  programs.command-not-found.enable = false;
+
+  ############################################################
+  # User
+  ############################################################
+  users.users.sroberts = {
+    # Public keys allowed to SSH in (services.openssh above). Public keys
+    # are safe to commit; one line per client machine.
+    openssh.authorizedKeys.keys = [
+      # From github.com/sroberts.keys (2026-11-07).
+      "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDD2UtEE/wZVLcQUgDqj60t+WUoPdLoURNlbXR6qtLe95ruHS6iy4pOa91yRx9fizPAixlj1FzPwt8JTrqpmHsGQfgTEAnmTvUBlDybefh6OFJV2F9VOV08teKtAw92360bH4dB3kln1Ku7t6cp5Zgj18SmUsUF6clHZ4fRYTfA32arITG++NXmrWWWGVz0EzdSK2Bc1M7BG+VWHmLxRA+yn2Ias5jsPnAPJQ+yyGEQvA1spcF+Wrx94PiPMJ7hkPmqGrrKnS5tiQhMwZnY2GQQv6Dr4yaSVNTQu3lexqw42GqaJ588KUiSMGtown85dWoqZj9ekNXKOcpsIfxvzG3p"
+    ];
+    isNormalUser = true;
+    description = "Scott";
+    shell = pkgs.zsh;
+    extraGroups = [ "wheel" ];
+
+    # Keep user units alive across logout and start them at boot. On desktops
+    # this lets herdr-core's background agents survive logout (and keeps Nix in
+    # ownership of /var/lib/systemd/linger/sroberts); on servers it ensures any
+    # user-scoped timers or services start unattended after reboot.
+    linger = true;
+  };
+
+  ############################################################
+  # Core utilities + firmware
+  ############################################################
+  environment.systemPackages = with pkgs; [
+    git
+    curl
+    wget
+    unzip
+  ];
+
+  hardware.enableRedistributableFirmware = true;
+}
