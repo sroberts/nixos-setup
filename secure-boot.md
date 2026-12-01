@@ -35,11 +35,10 @@ the same.
 
 ## Step 1 — Add lanzaboote to the flake
 
-In `flake.nix`, uncomment the `lanzaboote` input and the
-`inputs.lanzaboote.nixosModules.lanzaboote` module line.
+In `flake.nix`, uncomment the `lanzaboote` input.
 
-In `configuration.nix`:
-1. Add `lib` to the function args: `{ config, pkgs, lib, inputs, ... }:`
+In `profiles/desktop.nix`:
+1. Uncomment `inputs.lanzaboote.nixosModules.lanzaboote` in `imports`.
 2. Uncomment the SECURE BOOT block:
    ```nix
    boot.loader.systemd-boot.enable = lib.mkForce false;

@@ -96,7 +96,7 @@ After every config edit you intend to keep: `git add -A && git commit`. The repo
 ## Vocabulary (if you're new to Nix)
 
 - **Flake** — a self-contained repo with pinned dependencies. Inputs go in `flake.nix`, get locked into `flake.lock`. Build by `--flake .#<host>`.
-- **Module** — a `.nix` file that declares config options. `configuration.nix` is the root system module; `home.nix` is the root home-manager module. Each input above contributes additional modules (`niri.nixosModules.niri`, etc.).
+- **Module** — a `.nix` file that declares config options. `profiles/base.nix` + `profiles/{desktop,server}.nix` are the system modules; `home.nix` / `profiles/home-server.nix` are the home-manager modules; `modules/*.nix` hold reusable services (e.g. `modules/outpost.nix`). Each flake input contributes additional modules too.
 - **home-manager** — manages user-scope config (dotfiles, user packages, shell) the same way NixOS manages system-scope config. Configured per-user inside the NixOS config.
 - **Generation** — an immutable snapshot of the system, created on every `nixos-rebuild switch`. Visible in the boot menu and in `/nix/var/nix/profiles/system-*-link`. Rollback = boot or activate an older one.
 - **`stateVersion`** — pinned to `26.05` here. Marks the schema version of stateful services (databases, etc.) so future nixpkgs updates don't surprise-migrate them. Don't bump it without reading the release notes.

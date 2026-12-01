@@ -9,8 +9,8 @@ sizing) change per box. Use this file as the template, and substitute the
 right values for your hardware. Top-to-bottom; you should not need to switch
 docs while installing. For Secure Boot, work through this guide first, then
 see `secure-boot.md` as a follow-up. For the *why* behind specific Nix
-options, read `configuration.nix` / `home.nix` directly — they're the source
-of truth.
+options, read `profiles/base.nix`, `profiles/desktop.nix`, and `home.nix`
+directly — they're the source of truth.
 
 > **Two install paths.** The default path uses the Calamares graphical
 > installer to get an encrypted base (with optional hibernation-sized
@@ -126,7 +126,7 @@ Boot the graphical ISO, wait for the GNOME live session to load, then launch
   won't work; suspend-to-RAM still will. If you don't care about
   hibernation, any swap option (or none) is fine.
 - **User account:** username `sroberts` (must match the `sroberts` referenced
-  throughout `configuration.nix` and `home.nix`). Set **both** the user
+  throughout `profiles/base.nix`, `profiles/desktop.nix`, and `home.nix`). Set **both** the user
   password and the root password in the GUI. Don't leave root blank — that's
   what causes the locked-emergency-mode dead-end in the manual path.
 - **Locale / timezone:** whatever you want.
@@ -216,7 +216,7 @@ sudo nixos-rebuild switch --flake .#sjr-fw13
 
 Expect 15–40 minutes depending on bandwidth — niri, Noctalia, Claude Code, and
 home-manager are all in the closure. The download buffer is bumped to
-256 MiB in `configuration.nix`, so you won't see the "download buffer is
+256 MiB in `profiles/base.nix`, so you won't see the "download buffer is
 full" warnings you'd otherwise hit.
 
 Reboot when it finishes. At the noctalia-greeter prompt on tty1, sign in as
@@ -269,7 +269,7 @@ noctalia msg --help                # v5 IPC surface; `ipc call` is v4 and gone
 # Docker available without sudo
 docker run --rm hello-world
 
-# Ollama up (if rocm caused a crash, swap to pkgs.ollama-vulkan or pkgs.ollama in configuration.nix)
+# Ollama up (if rocm caused a crash, swap to pkgs.ollama-vulkan or pkgs.ollama in profiles/desktop.nix)
 curl -s http://localhost:11434/api/version
 journalctl -u ollama -b | grep "inference compute"   # want library=ROCm, not cpu
 
@@ -344,7 +344,7 @@ it with `git revert` so the repo and running generation stay in sync.
 
 1. **niri stable lags niri-unstable.** This config pins
    `programs.niri.package` to niri-nix's `niri-unstable` (see
-   `configuration.nix`) because Quickshell-based shells like Noctalia
+   `profiles/desktop.nix`) because Quickshell-based shells like Noctalia
    track niri's latest Wayland-protocol surface, and the stable tag
    trails. niri builds from source (following our nixpkgs means no
    niri-nix.cachix.org hits), with niri's cargo tests on — niri-nix
@@ -403,9 +403,12 @@ it with `git revert` so the repo and running generation stay in sync.
 | File | In repo? | Why |
 |---|---|---|
 | `flake.nix` | Yes | Entry point, declares inputs, auto-discovers `hosts/` |
-| `configuration.nix` | Yes | Shared system config — no secrets, host-agnostic |
-| `home.nix` | Yes | Shared user config — no secrets |
-| `hosts/<name>/default.nix` | Yes | Per-host: hostname, `nixos-hardware` module, swap/resume |
+| `profiles/base.nix` | Yes | Shared base config across all hosts — no secrets |
+| `profiles/desktop.nix` | Yes | Desktop/laptop system config (niri, Noctalia, PipeWire, Docker, Ollama, backups) |
+| `profiles/server.nix` | Yes | Headless server system config (imports `profiles/home-server.nix`) |
+| `modules/outpost.nix` | Yes | Reusable NixOS module for Outpost (`services.outpost.*`) |
+| `home.nix` | Yes | Desktop user config (home-manager) — no secrets |
+| `hosts/<name>/default.nix` | Yes | Per-host: role profile, hostname, `nixos-hardware` module, swap/resume or services |
 | `hosts/<name>/hardware-configuration.nix` | Yes | Per-host disk UUIDs + filesystems (UUIDs are identifiers, not secrets) |
 | `scripts/new-host.sh` | Yes | Scaffolds a new host on a fresh machine |
 | `flake.lock` | Yes (after first install) | Pins inputs for reproducibility |
