@@ -1,18 +1,25 @@
 # nixos-setup
 
-Personal NixOS flake — one repo, one source of truth for every machine I run. The layout is multi-host: each machine is a directory under `hosts/` that `flake.nix` discovers automatically. Adding a machine is `scripts/new-host.sh` — see `hosts/README.md`.
+Personal NixOS flake — one repo, one source of truth for every machine I run. The layout is multi-host and multi-architecture (`x86_64-linux` and `aarch64-linux`): each machine is a directory under `hosts/` that `flake.nix` discovers automatically, layered on top of reusable role profiles under `profiles/`. Adding a machine is `scripts/new-host.sh` — see `hosts/README.md`.
 
-The first machine (and currently the only one) is `sjr-fw13`, a Framework 13 AMD (Ryzen 7040) laptop running niri + Noctalia (Quickshell) on an encrypted disk with hibernation-capable swap. `INSTALL.md` is the runbook for that specific build. Other hardware works the same way structurally — pick a different `nixos-hardware` module, redo the disk/swap choices for the box, and the shared `configuration.nix` + `home.nix` layer on top.
+### Hosts
+
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen 7040) laptop running niri + Noctalia (Quickshell) on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
+- **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`) — Headless Raspberry Pi 4 server running [Outpost](https://github.com/sroberts/outpost) (`modules/outpost.nix`) for self-hosted services behind Tailscale + Outpost's login gateway. See `hosts/sjr-outpost/README.md`.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, noctalia, noctalia-greeter, claude-code-nix, herdr, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host hardcoded). |
-| `configuration.nix` | Shared system-level config: bootloader, services, system packages, the `sroberts` user. Host-agnostic. |
-| `home.nix` | User-level (home-manager): CLI tools, shell, Noctalia config, niri input + binds, activation hooks. Shared across hosts. |
-| `hosts/<name>/` | Per-machine: `default.nix` (hostname, `nixos-hardware` model module, swap/resume) + the committed `hardware-configuration.nix` (LUKS UUID, filesystems). See `hosts/README.md`. |
-| `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` on a fresh machine. |
+| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host or arch hardcoded). |
+| `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, `zsh`, the `sroberts` user, core CLI utilities. |
+| `profiles/desktop.nix` | Desktop/laptop stack: `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + noctalia-greeter, Docker, Ollama, GUI apps, USB restic backups, and full `home.nix`. |
+| `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
+| `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
+| `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri input + binds, activation hooks. Imported by `profiles/desktop.nix`. |
+| `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
+| `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, host-specific services/swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
+| `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine. |
 | `flake.lock` | Pins every input to a specific commit. Generated on first build, then committed. |
 | `INSTALL.md` | Single canonical install runbook (partition → encrypt → install → verify) plus rationale, gotchas, and migration notes. |
 | `secure-boot.md` | lanzaboote post-install runbook (Framework-specific BIOS bits flagged inline; the `sbctl` flow itself is hardware-agnostic). |
@@ -30,15 +37,16 @@ The first machine (and currently the only one) is `sjr-fw13`, a Framework 13 AMD
   appendix in the same file. Adapting the runbook to other hardware is
   mostly picking a different `nixos-hardware` module and revisiting
   the disk/swap/hibernate choices.
-- **Adding a new host** → run `scripts/new-host.sh` on the target machine; see `hosts/README.md`. No edits to `flake.nix` needed — hosts are auto-discovered.
+- **Fresh install of the Raspberry Pi 4 Outpost server (`sjr-outpost`)** → `hosts/sjr-outpost/README.md`.
+- **Adding a new host** → run `scripts/new-host.sh [--profile desktop|server]` on the target machine; see `hosts/README.md`. No edits to `flake.nix` needed — hosts and their target architectures are auto-discovered.
 - **Already running, want to make a change** → edit a `.nix` file, then `sudo nixos-rebuild switch --flake .#<host>` (use the directory name under `hosts/`).
 - **Enabling Secure Boot** → `secure-boot.md`. Do this only after the encrypted system boots reliably.
 - **Restoring a file, or recovering after disk loss** → `backup.md`.
-- **Want to know why X is the way it is** → read `configuration.nix` and `home.nix` directly; the "Stack at a glance" table in `INSTALL.md` covers the high-level decisions, and the comments in the `.nix` files cover the rest.
+- **Want to know why X is the way it is** → read `profiles/*.nix`, `modules/*.nix`, and `home.nix` directly; the "Stack at a glance" table in `INSTALL.md` covers the high-level desktop decisions, and the comments in the `.nix` files cover the rest.
 
 ## Day-to-day commands
 
-Substitute `<host>` for the directory name under `hosts/` (currently `sjr-fw13`). `nix flake show` lists every host the flake exposes.
+Substitute `<host>` for the directory name under `hosts/` (`sjr-fw13`, `sjr-outpost`). `nix flake show` lists every host the flake exposes.
 
 ```bash
 # Apply a config change you just made

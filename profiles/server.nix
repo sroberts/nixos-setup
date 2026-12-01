@@ -1,0 +1,76 @@
+# Headless server profile (Raspberry Pi, NUC, VPS, etc.).
+#
+# Pairs with profiles/base.nix (imported automatically by flake.nix) and a
+# lightweight CLI-only home-manager config (profiles/home-server.nix). Keeps
+# disk wear and memory footprint low for small always-on hardware: no GUI,
+# audio, Bluetooth, or Docker unless a specific host opts in.
+{
+  lib,
+  pkgs,
+  ...
+}:
+
+{
+  home-manager.users.sroberts = import ./home-server.nix;
+
+  ############################################################
+  # Networking & SSH
+  ############################################################
+  # NetworkManager handles both Ethernet and Wi-Fi (via `nmcli` / `nmtui`)
+  # without hardcoding interface names or Wi-Fi credentials in this public repo.
+  networking.networkmanager.enable = true;
+  users.users.sroberts.extraGroups = [ "networkmanager" ];
+
+  # Open port 22 on LAN in addition to tailscale0 (profiles/base.nix). A
+  # headless server has no local console on first boot — you need LAN SSH to
+  # run `sudo tailscale up`, and as a fallback if Tailscale ever drops. Auth
+  # remains key-only (no passwords, no root). Override to `false` per-host once
+  # Tailscale is up if you want tailnet-only SSH.
+  services.openssh.openFirewall = lib.mkDefault true;
+
+  # mDNS (`sjr-outpost.local`) makes finding a newly booted headless Pi on the
+  # LAN easy without hunting through router DHCP leases.
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    settings.publish = {
+      disable-publishing = false;
+      publish-addresses = true;
+    };
+  };
+
+  ############################################################
+  # Memory, storage & SD-card longevity
+  ############################################################
+  # Compressed in-RAM swap: absorbs brief memory spikes from supervised
+  # services without hammering an SD card or needing a swap partition.
+  zramSwap.enable = true;
+
+  # Cap systemd journal size so verbose logs cannot fill a small SD card.
+  services.journald.settings.Journal.SystemMaxUse = "256M";
+
+  # Weekly TRIM for USB SSDs (harmless no-op on SD cards without discard).
+  services.fstrim.enable = true;
+
+  # Skip building the offline NixOS HTML manual on headless servers.
+  documentation.nixos.enable = false;
+
+  ############################################################
+  # Compatibility for prebuilt Linux binaries
+  ############################################################
+  # Static Go binaries (like Outpost itself) need nothing here, but enabling
+  # nix-ld lets dynamically linked prebuilt binaries installed under Outpost
+  # (`outpost add <github-url>`) run cleanly on NixOS without patching.
+  programs.nix-ld.enable = true;
+
+  ############################################################
+  # Server CLI utilities
+  ############################################################
+  environment.systemPackages = with pkgs; [
+    gh # lets `outpost add` fetch private GitHub releases via `gh auth login`
+    gnutar
+    gzip
+    htop
+    tmux
+  ];
+}
