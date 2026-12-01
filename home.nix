@@ -4236,6 +4236,11 @@ in
       }
     )
 
+    # Google Antigravity CLI (`agy`), the TUI agent client. From nixpkgs
+    # rather than the upstream `curl … | bash` installer, which drops an
+    # unpinned binary in ~/.local/bin.
+    antigravity-cli
+
     # ogulcancelik/herdr — terminal workspace manager for AI coding agents
     # (panes, sessions that survive detach). Tag-pinned in flake.nix to
     # match the herdr server version; bump by editing the tag there.
@@ -5558,6 +5563,7 @@ in
       - [ ] Check mise toolchains landed: `mise ls` — if python/node/go show `(missing)`, look at `journalctl -t mise-install --since -10m` for the failure, then re-run `mise install`. The rebuild hook is non-fatal by design so a transient network hiccup can't block activation.
       - [ ] Install pipx + jsongrep: `pip install --user pipx && pipx ensurepath && pipx install jsongrep`
       - [ ] Authenticate Claude Code: run `claude`
+      - [ ] Sign in to Antigravity CLI: run `agy`
       - [ ] (Optional) Customize wallpaper in Noctalia — default ships in ~/Pictures/Wallpapers
       - [ ] Sync noctalia-greeter to the shell's palette + wallpaper: Noctalia → Settings → Shell → Security → Noctalia Greeter → Sync Now (writes /var/lib/noctalia-greeter — needs admin creds, not something Nix owns)
       - [ ] Noctalia app themes (bat/zellij/discord/obsidian/zed/steam/…) are community templates fetched from api.noctalia.dev at runtime — offline first-boot won't have them until the shell reaches the network. If they're missing, confirm connectivity and toggle the wallpaper (or restart Noctalia) to re-apply.
