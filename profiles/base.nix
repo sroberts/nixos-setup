@@ -102,6 +102,10 @@
     # Public keys allowed to SSH in (services.openssh above). Public keys
     # are safe to commit; one line per client machine.
     openssh.authorizedKeys.keys = [
+      # From github.com/sroberts/sshpubkeys pubkeys.txt (2026-12-05).
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJKKFmj1RSfcedLm/PBHo60QkAg4Xm2ns0h2yUYuRa8K sroberts@sjr-fw13"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH25XOiEgm1YVboqqJRIKBugI9+5MNj3R5GENsg0AfBY sroberts@Scotts-Mac-mini.local"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOdCXgJTyCHdvpAT/0IhAKgF9zVjd/9vaZiuwleQH4UI sroberts@scotts-macbook-pro.local"
       # From github.com/sroberts.keys (2026-11-07).
       "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDD2UtEE/wZVLcQUgDqj60t+WUoPdLoURNlbXR6qtLe95ruHS6iy4pOa91yRx9fizPAixlj1FzPwt8JTrqpmHsGQfgTEAnmTvUBlDybefh6OFJV2F9VOV08teKtAw92360bH4dB3kln1Ku7t6cp5Zgj18SmUsUF6clHZ4fRYTfA32arITG++NXmrWWWGVz0EzdSK2Bc1M7BG+VWHmLxRA+yn2Ias5jsPnAPJQ+yyGEQvA1spcF+Wrx94PiPMJ7hkPmqGrrKnS5tiQhMwZnY2GQQv6Dr4yaSVNTQu3lexqw42GqaJ588KUiSMGtown85dWoqZj9ekNXKOcpsIfxvzG3p"
     ];

@@ -5,12 +5,35 @@ as a declarative systemd service (`outpost.service`), with scheduled daily
 service backups (`outpost-backup.timer`), Tailscale, key-only SSH, and a
 lightweight CLI shell (`profiles/server.nix` + `profiles/home-server.nix`).
 
-## 1. Flash a base NixOS image
+## 1. Flash a base NixOS image (headless)
 
-Download the latest NixOS **aarch64 SD image** (`nixos-image-sd-card-...-aarch64-linux.img.zst`)
-from [hydra.nixos.org](https://hydra.nixos.org/job/nixos/trunk-combined/nixos.sd_image.aarch64-linux)
-(or the latest NixOS release page), decompress it, and flash it onto your SD
-card or USB SSD (e.g. with `rpi-imager` on `sjr-fw13` or `dd`).
+Use the NixOS **aarch64 SD-card image**
+(`nixos-image-sd-card-...-aarch64-linux.img.zst`) from
+[hydra.nixos.org](https://hydra.nixos.org/job/nixos/release-26.05/nixos.sd_image.aarch64-linux)
+(the build page lists its SHA-256). **Not** the `nixos-minimal-...-aarch64-linux.iso`:
+that installer ISO is UEFI-only and the Pi 4 does not boot it without extra
+firmware, and it lacks the `NIXOS_SD` label this host's config expects.
+
+On `sjr-fw13`, with the card at `/dev/sdX` (check with `lsblk`; this erases it):
+
+```bash
+zstd -dc nixos-image-sd-card-*-aarch64-linux.img.zst \
+  | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+sudo blockdev --rereadpt /dev/sdX   # partprobe is not installed
+```
+
+Then preload SSH keys for a headless first boot. The image runs sshd by default
+and permits root login by key, so a key in root's `authorized_keys` is all it
+needs:
+
+```bash
+sudo mount /dev/disk/by-label/NIXOS_SD /mnt
+sudo install -d -m 700 /mnt/root/.ssh
+curl -fsSL https://raw.githubusercontent.com/sroberts/sshpubkeys/refs/heads/main/pubkeys.txt \
+  | grep -vE '^\s*(#|$)' | sudo tee /mnt/root/.ssh/authorized_keys >/dev/null
+sudo chmod 600 /mnt/root/.ssh/authorized_keys
+sudo umount /mnt
+```
 
 > [!NOTE]
 > The official SD image labels its root partition `NIXOS_SD`, which matches
@@ -20,28 +43,31 @@ card or USB SSD (e.g. with `rpi-imager` on `sjr-fw13` or `dd`).
 
 ## 2. First boot & apply this flake
 
-Boot the Pi 4 (Ethernet recommended for first boot — or attach keyboard + HDMI
-to join Wi-Fi with `nmtui`). Log in as `nixos` (blank password on the stock SD
-image), then:
+Boot the Pi 4 on Ethernet (Wi-Fi needs keyboard + HDMI and `nmtui`). Find its
+IP on the router and SSH in as root (`ssh root@<ip>`), then:
 
 ```bash
-# Clone the repo and link /etc/nixos to it
-nix-shell -p git --run 'git clone https://github.com/sroberts/nixos-setup.git ~/nixos-setup'
-sudo rm -rf /etc/nixos && sudo ln -s /home/sroberts/nixos-setup /etc/nixos
+# Clone straight to sroberts's home so the checkout never needs moving
+mkdir -p /home/sroberts
+nix-shell -p git --run 'git clone https://github.com/sroberts/nixos-setup.git /home/sroberts/nixos-setup'
+rm -rf /etc/nixos && ln -s /home/sroberts/nixos-setup /etc/nixos
 
 # Switch to sjr-outpost (uses binary-cached mainline 6.18 LTS kernel — no kernel compile)
-sudo nixos-rebuild switch --flake ~/nixos-setup#sjr-outpost
+nixos-rebuild switch --flake /home/sroberts/nixos-setup#sjr-outpost
 ```
 
-After the switch finishes:
+> [!IMPORTANT]
+> The switch applies `profiles/base.nix`'s SSH policy: **root login is
+> disabled** and only the keys in `users.users.sroberts.openssh.authorizedKeys`
+> can log in. Finish these steps in the same root session before you
+> disconnect, because root cannot SSH back in:
 
-1. Move the repo checkout to `/home/sroberts/nixos-setup` if you cloned it under
-   `/home/nixos`, then SSH in as `sroberts@sjr-outpost.local` (your GitHub SSH
-   key is already installed).
-2. Set a sudo password for `sroberts`:
+1. Set a sudo password for `sroberts` (wheel needs one) and hand over the home:
    ```bash
-   sudo passwd sroberts
+   passwd sroberts
+   chown -R sroberts:users /home/sroberts
    ```
+2. From `sjr-fw13`, check you can get back in: `ssh sroberts@sjr-outpost.local`.
 3. Reboot once so the Pi boots on the new generation + kernel cleanly:
    ```bash
    sudo reboot
