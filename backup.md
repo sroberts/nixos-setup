@@ -7,7 +7,7 @@ nothing complains.
 Snapshots are versioned, deduplicated, and encrypted. Everything is local — no
 cloud account, no credentials, no third party.
 
-Configured in the *Backups* section of `configuration.nix`.
+Configured in the *Backups* section of `profiles/desktop.nix`.
 
 ---
 
@@ -47,7 +47,7 @@ Then `$R snapshots`, `$R mount /mnt/restore`, and so on.
 | Retention: 24 hourly, 14 daily, 8 weekly, 12 monthly | Dense recent history, sparse older |
 
 `/home/sroberts` is backed up minus caches, model weights, chat-app state, and
-build artefacts — see `exclude` in `configuration.nix`. As measured on
+build artefacts — see `exclude` in `profiles/desktop.nix`. As measured on
 2026-09-05 that trims ~31 GB down to ~5 GB of genuinely irreplaceable data.
 
 ---

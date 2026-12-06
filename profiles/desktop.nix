@@ -1,5 +1,8 @@
-# System-level configuration for the Framework 13 AMD.
-# User-level packages and dotfiles live in home.nix.
+# Desktop / workstation profile (niri + Noctalia, PipeWire, GUI apps, Docker,
+# Ollama, full home.nix).
+#
+# Shared across graphical machines; hardware-specific bits (disk UUIDs,
+# nixos-hardware model module, hibernation swap UUIDs) stay in hosts/<name>/.
 {
   config,
   lib,
@@ -50,41 +53,19 @@ let
     };
 in
 {
-  ############################################################
-  # Nix / nixpkgs
-  ############################################################
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
+  imports = [
+    # niri-nix exposes `nixosModules.default` (niri-flake used
+    # `nixosModules.niri`). The home-manager side is imported in
+    # home.nix alongside noctalia's.
+    inputs.niri.nixosModules.default
+    inputs.noctalia-greeter.nixosModules.default
+
+    # ── SECURE BOOT ──
+    # Uncomment together with the input in flake.nix and the block below:
+    # inputs.lanzaboote.nixosModules.lanzaboote
   ];
-  # Default download buffer is 1 MiB, which fills constantly on big builds
-  # (first install, niri/noctalia/claude-code together). 256 MiB silences the
-  # "download buffer is full" warnings without meaningful memory cost.
-  nix.settings.download-buffer-size = 256 * 1024 * 1024;
-  # Weekly GC keeps /nix/store bounded; the 30-day window preserves enough
-  # rollback headroom for a bad kernel or flake bump.
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 30d";
-  };
-  # nh — friendlier front end for nixos-rebuild (`nh os switch` builds with
-  # nix-output-monitor, shows a package diff, then elevates). `flake` sets
-  # NH_FLAKE, so `nh os switch` needs no `.#<host>` and `os-update` (home.nix)
-  # reads the same variable to find the repo — one place says where the
-  # checkout lives.
-  #
-  # nh.clean stays OFF on purpose: nix.gc above already collects weekly, and
-  # running two GC timers is exactly what the nh module warns about. nix.gc's
-  # age-based `--delete-older-than 30d` is the policy this repo wants (it
-  # pairs with systemd-boot.configurationLimit below), so there is nothing to
-  # gain by swapping it for `nh clean all --keep-since`.
-  programs.nh = {
-    enable = true;
-    flake = "${config.users.users.sroberts.home}/nixos-setup";
-  };
-  nixpkgs.config.allowUnfree = true; # lmstudio, typora, 1password, spotify
-  system.stateVersion = "26.05";
+
+  home-manager.users.sroberts = import ../home.nix;
 
   ############################################################
   # Boot — systemd-boot now; lanzaboote later (see SECURE BOOT)
@@ -179,29 +160,11 @@ in
   ############################################################
   # Disk encryption + hibernation (suspend-to-disk)
   #
-  # Default (Calamares install): ESP + LUKS-encrypted ext4 root. If you
-  # selected the "Swap with Hibernate" option in Calamares, a swap
-  # partition sized for the hibernation image is also created and
-  # nixos-generate-config writes it into hardware-configuration.nix's
-  # `swapDevices`. The kernel resumes from the first listed swap device
-  # by default — no boot.resumeDevice needed. Verify after first boot
-  # with `systemctl hibernate`.
-  #
-  # If Calamares' swap detection or hibernation doesn't pick up
-  # automatically, uncomment one of these lines pointing at YOUR machine's
-  # swap device (run `swapon --show` to find it):
-  #
-  #   boot.resumeDevice = "/dev/disk/by-uuid/<your-swap-uuid>";
-  #
-  # If you used INSTALL.md's manual LVM-on-LUKS appendix instead, the
-  # stable LVM path is:
-  #
-  #   boot.resumeDevice = "/dev/vg/swap";
-
   # The per-host hibernation swap unlock and boot.resumeDevice are
   # machine-specific (LUKS UUIDs differ per disk), so they live in the host's
   # own module: hosts/<hostname>/default.nix. See hosts/README.md for how a
   # new machine sets them up.
+  ############################################################
 
   # Idle escalation timing (Noctalia in home.nix triggers the actions, via
   # programs.noctalia.settings.idle.behavior): lock @ 10 min, screens off
@@ -375,47 +338,17 @@ in
   };
 
   ############################################################
-  # Locale + timezone
-  # America/New_York follows EST/EDT (DST-aware). en_US.UTF-8 gives
-  # imperial measurement units, US paper sizes, etc.
-  ############################################################
-  time.timeZone = "America/New_York";
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  ############################################################
   # Networking, Bluetooth, fingerprint
   ############################################################
-  # networking.hostName is set per-host in hosts/<hostname>/default.nix.
   networking.networkmanager.enable = true;
-  services.tailscale.enable = true;
-  # tally's browser pad (`tally serve --web`) fetches its HTTPS certificate
-  # with `tailscale cert` as the user, which on Linux needs the user to be
-  # Tailscale's operator.
-  services.tailscale.extraSetFlags = [ "--operator=sroberts" ];
-  # The browser pad itself: HTTPS on 47825, reached by this machine's
-  # MagicDNS name, so it opens on the tailnet only. Sign-in is a password
-  # (`tally web`), so the open port alone grants nothing. Its port is opened
-  # on tailscale0 with sshd's, below.
-  # SSH, for remote login over the tailnet only. openFirewall is off so port
-  # 22 stays closed on Wi-Fi/LAN; the per-interface rule opens it on
-  # tailscale0 alone, so only this tailnet's devices can reach sshd. Keys
-  # only (no passwords, no root); the allowed public keys are
-  # users.users.sroberts.openssh.authorizedKeys below.
-  services.openssh = {
-    enable = true;
-    openFirewall = false;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "no";
-      AllowUsers = [ "sroberts" ];
-    };
-  };
-  # Tailnet-only ports: sshd (22) and tally's browser pad (47825, above).
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
-    22
-    47825
-  ];
+  # Keep port 22 closed on Wi-Fi/LAN; sshd is reachable on tailscale0 only
+  # (opened in profiles/base.nix).
+  services.openssh.openFirewall = lib.mkDefault false;
+  # tally's browser pad (`tally serve --web`): HTTPS on 47825, reached by this
+  # machine's MagicDNS name, so it opens on the tailnet only. Sign-in is a
+  # password (`tally web`), so the open port alone grants nothing. Port 22
+  # (sshd) is opened on tailscale0 in profiles/base.nix.
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 47825 ];
   # tally's soft-pad listener (systemd.user.services.tally in home.nix runs
   # `tally serve --remote --web`): TLS WebSocket on 47824 for paired vibepad
   # phones, plus mDNS on 5353 so the phone can find the laptop via Bonjour
@@ -544,21 +477,6 @@ in
   # network mounts (SMB/SFTP), no MTP for phones. Nothing errors, the
   # features are simply absent from the UI, so this is easy to miss.
   services.gvfs.enable = true;
-
-  ############################################################
-  # Shell
-  ############################################################
-  programs.zsh.enable = true;
-  environment.shells = [ pkgs.zsh ];
-
-  # NixOS's built-in command-not-found looks commands up in the
-  # programs.sqlite that ships with a nixos *channel*; a flake system has no
-  # channel, so it can only ever answer "not found". The zsh handler comes
-  # from nix-index instead (prebuilt database via nix-index-database, set up
-  # in home.nix). Disabled explicitly — not left to whatever nixpkgs defaults
-  # to — so /etc/zshrc can never define a second, broken
-  # command_not_found_handler competing with home-manager's.
-  programs.command-not-found.enable = false;
 
   ############################################################
   # Non-Nix dynamic binaries (mise / pre-built toolchains)
@@ -705,42 +623,17 @@ in
   };
 
   ############################################################
-  # User
+  # User groups (desktop/hardware additions to profiles/base.nix)
   ############################################################
-  users.users.sroberts = {
-    # Public keys allowed to SSH in (services.openssh above). Public keys
-    # are safe to commit; one line per client machine.
-    openssh.authorizedKeys.keys = [
-      # From github.com/sroberts.keys (2026-11-07).
-      "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDD2UtEE/wZVLcQUgDqj60t+WUoPdLoURNlbXR6qtLe95ruHS6iy4pOa91yRx9fizPAixlj1FzPwt8JTrqpmHsGQfgTEAnmTvUBlDybefh6OFJV2F9VOV08teKtAw92360bH4dB3kln1Ku7t6cp5Zgj18SmUsUF6clHZ4fRYTfA32arITG++NXmrWWWGVz0EzdSK2Bc1M7BG+VWHmLxRA+yn2Ias5jsPnAPJQ+yyGEQvA1spcF+Wrx94PiPMJ7hkPmqGrrKnS5tiQhMwZnY2GQQv6Dr4yaSVNTQu3lexqw42GqaJ588KUiSMGtown85dWoqZj9ekNXKOcpsIfxvzG3p"
-    ];
-    isNormalUser = true;
-    description = "Scott";
-    shell = pkgs.zsh;
-    extraGroups = [
-      "wheel"
-      "networkmanager"
-      "docker"
-      "video"
-      # evdev access for voxtype's Right Ctrl push-to-talk listener
-      # (services.voxtype in home.nix). Note what it grants: any process
-      # running as this user can read raw keyboard events.
-      "input"
-    ];
-
-    # herdr-core (home.nix) keeps coding agents running in the background,
-    # and on first start it runs `loginctl enable-linger` for its own user so
-    # the core outlives a logout. Declared here so the repo OWNS that fact
-    # rather than discovering it: without this the binary writes
-    # /var/lib/systemd/linger/sroberts behind Nix's back, and the running
-    # system stops matching these files.
-    #
-    # The effect is not herdr-specific: user units in general survive logout
-    # and start at boot. That is the point for an agent runner, but it is a
-    # real change in scope — set this to false to opt out, and herdr-core's
-    # agents then die with the session (it will try to re-enable it).
-    linger = true;
-  };
+  users.users.sroberts.extraGroups = [
+    "networkmanager"
+    "docker"
+    "video"
+    # evdev access for voxtype's Right Ctrl push-to-talk listener
+    # (services.voxtype in home.nix). Note what it grants: any process
+    # running as this user can read raw keyboard events.
+    "input"
+  ];
 
   # LocalSend (AirDrop-style file sharing on the local network). The module
   # installs the app (so it is not in systemPackages below) and, with
@@ -754,7 +647,7 @@ in
   };
 
   ############################################################
-  # System-wide GUI applications
+  # System-wide GUI & workstation applications
   ############################################################
   environment.systemPackages = with pkgs; [
     _1password-gui
@@ -773,10 +666,6 @@ in
     zed-editor
     zoom-us
 
-    git
-    curl
-    wget
-    unzip
     cryptsetup # handy for inspecting/managing the LUKS volume post-install
     # Framework EC monitor/control TUI: fan curves, battery charge limit,
     # thermals, keyboard backlight. Talks to the embedded controller directly,
@@ -791,9 +680,8 @@ in
   ];
 
   ############################################################
-  # Firmware blobs, fonts
+  # Fonts
   ############################################################
-  hardware.enableRedistributableFirmware = true;
   fonts.packages = with pkgs; [
     nerd-fonts.jetbrains-mono
     noto-fonts

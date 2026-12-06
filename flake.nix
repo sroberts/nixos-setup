@@ -1,5 +1,5 @@
 {
-  description = "Scott's Framework 13 AMD — NixOS + niri + Noctalia (encrypted, hibernate, secure-boot-ready)";
+  description = "Scott's NixOS machines — multi-host flake (desktops/laptops + headless ARM/x86 servers)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -112,14 +112,13 @@
   };
 
   # Only the inputs referenced directly in this file are destructured; the rest
-  # (noctalia, claude-code-nix, herdr, …) are reached as `inputs.<name>` from
-  # configuration.nix / home.nix via specialArgs + extraSpecialArgs below.
+  # (niri, noctalia, noctalia-greeter, claude-code-nix, herdr, …) are reached
+  # as `inputs.<name>` from profiles/*.nix, modules/*.nix, hosts/*, and home.nix
+  # via specialArgs + extraSpecialArgs below.
   outputs =
     {
       nixpkgs,
       home-manager,
-      niri,
-      noctalia-greeter,
       ...
     }@inputs:
     let
@@ -128,41 +127,32 @@
       # Every directory under ./hosts is a machine. Drop in a new
       # hosts/<hostname>/ (a default.nix + its hardware-configuration.nix) and
       # it becomes nixosConfigurations.<hostname> automatically — no edit to
-      # this file. scripts/new-host.sh scaffolds one; see hosts/README.md.
+      # this file. Each host picks its own role profile (profiles/desktop.nix
+      # or profiles/server.nix) and target architecture (nixpkgs.hostPlatform
+      # in its hardware-configuration.nix). scripts/new-host.sh scaffolds one;
+      # see hosts/README.md.
       hostNames = builtins.attrNames (
         lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./hosts)
       );
 
-      # Shared system definition. Only the per-host module (./hosts/<name>)
-      # carries machine-specific state (hardware-configuration.nix, hostname,
-      # the nixos-hardware model module, swap/resume UUIDs); configuration.nix
-      # and home.nix are identical on every host.
+      # Shared host builder. Every host gets profiles/base.nix and the
+      # home-manager module; desktop vs. server specifics (niri, Noctalia,
+      # full home.nix vs. lightweight CLI home-server.nix) are imported by the
+      # host's chosen profile. Architecture is NOT hardcoded here — each host
+      # declares `nixpkgs.hostPlatform` (x86_64-linux, aarch64-linux, …).
       mkHost =
         hostname:
         lib.nixosSystem {
-          system = "x86_64-linux";
           specialArgs = { inherit inputs; };
           modules = [
+            ./profiles/base.nix
             ./hosts/${hostname}
-            ./configuration.nix
-
-            # niri-nix exposes `nixosModules.default` (niri-flake used
-            # `nixosModules.niri`). The home-manager side is imported in
-            # home.nix alongside noctalia's.
-            niri.nixosModules.default
-            noctalia-greeter.nixosModules.default
-
-            # ── SECURE BOOT ──
-            # Uncomment together with the input in the inputs block and the
-            # block in configuration.nix:
-            # inputs.lanzaboote.nixosModules.lanzaboote
 
             home-manager.nixosModules.home-manager
             {
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.extraSpecialArgs = { inherit inputs; };
-              home-manager.users.sroberts = import ./home.nix;
             }
           ];
         };
@@ -174,7 +164,9 @@
       # implementation that ships in nixpkgs. The tree is already nixfmt-clean
       # and CI enforces it (`nix fmt --check` in .github/workflows/check.yml),
       # so running this is a no-op unless you introduced drift.
-      formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt;
+      formatter = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+        system: nixpkgs.legacyPackages.${system}.nixfmt
+      );
 
       # Per-project dev environments — the Nix-native take on Omarchy's
       # dev-env installer / Bluefin's devcontainers. Instead of installing a
