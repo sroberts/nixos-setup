@@ -26,9 +26,9 @@ you never edit `flake.nix`.
 
 | Profile | Imported by | What it provides |
 |---|---|---|
-| `profiles/base.nix` | `flake.nix` (every host) | Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, `zsh`, `sroberts` user, core CLI utils, redistributable firmware |
+| `profiles/base.nix` | `flake.nix` (every host) | Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, Avahi `.local` resolution, `zsh`, `sroberts` user, core CLI utils, redistributable firmware |
 | `profiles/desktop.nix` | Desktop/laptop hosts (`sjr-fw13`) | `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + Noctalia greeter, Docker, Ollama, GUI apps, restic USB backups, full `home.nix` |
-| `profiles/server.nix` | Headless server hosts (`sjr-outpost`) | NetworkManager, LAN + tailnet SSH, Avahi mDNS, `zramSwap`, capped journald, `fstrim`, `nix-ld`, lightweight CLI `profiles/home-server.nix` |
+| `profiles/server.nix` | Headless server hosts (`sjr-outpost`) | NetworkManager, LAN + tailnet SSH, Avahi mDNS publishing, `zramSwap`, capped journald, `fstrim`, `nix-ld`, lightweight CLI `profiles/home-server.nix` |
 
 Optional reusable service modules live under `modules/` (e.g.
 `modules/outpost.nix`) and are imported by the host that runs them.
@@ -48,7 +48,7 @@ source of truth: the running machine is fully described by these files.
 |---|---|
 | `hardware-configuration.nix` (disk UUIDs/labels, filesystems, `nixpkgs.hostPlatform`) | Nix settings, Tailscale, SSH, `sroberts` user (`base.nix`) |
 | `networking.hostName` | Desktop stack: niri/Noctalia, PipeWire, GUI apps, `home.nix` (`desktop.nix`) |
-| Role profile import (`desktop.nix` or `server.nix`) + service modules (`modules/*`) | Headless defaults: `zramSwap`, journald cap, Avahi, `home-server.nix` (`server.nix`) |
+| Role profile import (`desktop.nix` or `server.nix`) + service modules (`modules/*`) | Headless defaults: `zramSwap`, journald cap, Avahi publishing, `home-server.nix` (`server.nix`) |
 | The `nixos-hardware` module & kernel/bootloader overrides for the exact model | |
 | Hibernation swap LUKS unlock + `boot.resumeDevice` (if applicable) | |
 

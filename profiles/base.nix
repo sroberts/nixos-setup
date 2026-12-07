@@ -80,6 +80,14 @@
   };
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
 
+  # mDNS resolution (`<host>.local`) on every host, so `ssh sjr-outpost.local`
+  # works from the laptop. Resolve-only here: publishing this host's own name is
+  # opted into per profile (profiles/server.nix).
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+  };
+
   ############################################################
   # Shell
   ############################################################

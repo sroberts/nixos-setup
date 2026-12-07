@@ -28,15 +28,12 @@
   # Tailscale is up if you want tailnet-only SSH.
   services.openssh.openFirewall = lib.mkDefault true;
 
-  # mDNS (`sjr-outpost.local`) makes finding a newly booted headless Pi on the
-  # LAN easy without hunting through router DHCP leases.
-  services.avahi = {
-    enable = true;
-    nssmdns4 = true;
-    settings.publish = {
-      disable-publishing = false;
-      publish-addresses = true;
-    };
+  # Publish this host's name over mDNS (`sjr-outpost.local`) so a newly booted
+  # headless Pi is easy to find on the LAN without hunting through router DHCP
+  # leases. Avahi itself + .local resolution are enabled in profiles/base.nix.
+  services.avahi.settings.publish = {
+    disable-publishing = false;
+    publish-addresses = true;
   };
 
   ############################################################

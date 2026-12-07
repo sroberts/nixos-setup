@@ -12,9 +12,9 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | File | What it is |
 |---|---|
 | `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host or arch hardcoded). |
-| `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, `zsh`, the `sroberts` user, core CLI utilities. |
+| `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, Avahi `.local` resolution, `zsh`, the `sroberts` user, core CLI utilities. |
 | `profiles/desktop.nix` | Desktop/laptop stack: `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + noctalia-greeter, Docker, Ollama, GUI apps, USB restic backups, and full `home.nix`. |
-| `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
+| `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS publishing, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
 | `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
 | `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri input + binds, activation hooks. Imported by `profiles/desktop.nix`. |
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
