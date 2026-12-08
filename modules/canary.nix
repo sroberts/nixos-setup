@@ -797,11 +797,28 @@ let
       fi
 
       rand_prefix="$(rand_env_prefix)"
+      # Discard any corrupted/invalid existing values from manifest.json so
+      # defaults always satisfy validation.
+      if ! [[ "$cur_id_var" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || [ "$cur_id_var" = "AWS_ACCESS_KEY_ID" ]; then
+        cur_id_var=""
+      fi
+      if ! [[ "$cur_secret_var" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || [ "$cur_secret_var" = "AWS_SECRET_ACCESS_KEY" ]; then
+        cur_secret_var=""
+      fi
       default_id_var="''${cur_id_var:-''${rand_prefix}_ACCESS_KEY_ID}"
       default_secret_var="''${cur_secret_var:-''${rand_prefix}_SECRET_ACCESS_KEY}"
 
+      echo "  (Paste ONLY the single key value at each prompt, not the full INI block.)"
       aws_id="$(prompt_secret "  AWS Access Key ID (from /nest/ 'AWS Keys' token)" "$cur_aws_id")"
+      if [[ "$aws_id" =~ ^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*= ]]; then
+        aws_id="''${aws_id#*=}"
+      fi
+      aws_id="$(printf '%s' "$aws_id" | tr -d '[:space:]')"
       aws_secret="$(prompt_secret "  AWS Secret Access Key" "$cur_aws_secret")"
+      if [[ "$aws_secret" =~ ^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*= ]]; then
+        aws_secret="''${aws_secret#*=}"
+      fi
+      aws_secret="$(printf '%s' "$aws_secret" | tr -d '[:space:]')"
       if [ -n "$aws_id" ] && [ -n "$aws_secret" ]; then
         while true; do
           id_var_name="$(prompt_text "  Env var name for Access Key ID (avoid bare AWS_ACCESS_KEY_ID)" "$default_id_var")"
@@ -821,7 +838,9 @@ let
         rand_env_num="$(rand_int 20 89)"
         rand_env_stem="$(rand_pick storage sync archive backup s3 env local cloud remote vault snapshot)"
         default_env_file="''${cur_env_target##*/}"
-        [ -n "$default_env_file" ] || default_env_file="''${rand_env_num}-''${rand_env_stem}.conf"
+        if ! [[ "$default_env_file" =~ ^[A-Za-z0-9._-]+\.conf$ ]] || [[ "$default_env_file" == *".."* ]]; then
+          default_env_file="''${rand_env_num}-''${rand_env_stem}.conf"
+        fi
         while true; do
           env_filename="$(prompt_text "  Neutral filename under ~/.config/environment.d/" "$default_env_file")"
           if [[ "$env_filename" =~ ^[A-Za-z0-9._-]+\.conf$ ]] && [[ "$env_filename" != *".."* ]]; then
