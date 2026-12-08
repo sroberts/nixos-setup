@@ -60,6 +60,10 @@
   # (`outpost add <github-url>`) run cleanly on NixOS without patching.
   programs.nix-ld.enable = true;
 
+  # Alert on unexpected sudo/su privilege escalation on headless servers
+  # (inert until PRIVESC_TOKEN_URL is configured via `sudo canary-setup`).
+  services.canary.watchPrivilegeEscalation = true;
+
   ############################################################
   # Server CLI utilities
   ############################################################

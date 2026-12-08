@@ -18,12 +18,14 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
 | `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri input + binds, activation hooks. Imported by `profiles/desktop.nix`. |
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
+| `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |
 | `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, host-specific services/swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
 | `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine. |
 | `flake.lock` | Pins every input to a specific commit. Generated on first build, then committed. |
 | `INSTALL.md` | Single canonical install runbook (partition → encrypt → install → verify) plus rationale, gotchas, and migration notes. |
 | `secure-boot.md` | lanzaboote post-install runbook (Framework-specific BIOS bits flagged inline; the `sbctl` flow itself is hardware-agnostic). |
 | `backup.md` | Backup runbook: how to run, verify, and restore from the restic snapshots on the USB drive. |
+| `canary.md` | Canarytokens runbook: minting tokens at `canarytokens.org/nest/`, seeding `/etc/canary/` with `sudo canary-setup`, verifying, and rotating. |
 | `hosts/README.md` | Per-host layout and the runbook for standing up a new machine. |
 | `CONTRIBUTING.md` | Branch/PR workflow, the per-merge checks, and what gets a PR rejected. |
 | `CLAUDE.md` | Context for Claude Code; useful for humans too. |
@@ -42,6 +44,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 - **Already running, want to make a change** → edit a `.nix` file, then `sudo nixos-rebuild switch --flake .#<host>` (use the directory name under `hosts/`).
 - **Enabling Secure Boot** → `secure-boot.md`. Do this only after the encrypted system boots reliably.
 - **Restoring a file, or recovering after disk loss** → `backup.md`.
+- **Setting up Canarytokens tripwires** → `canary.md` (`sudo canary-setup` after rebuilding).
 - **Want to know why X is the way it is** → read `profiles/*.nix`, `modules/*.nix`, and `home.nix` directly; the "Stack at a glance" table in `INSTALL.md` covers the high-level desktop decisions, and the comments in the `.nix` files cover the rest.
 
 ## Day-to-day commands
