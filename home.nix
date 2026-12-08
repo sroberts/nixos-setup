@@ -3317,7 +3317,7 @@ in
       widget.umbriel_companion = {
         type = "noctalia/umbriel-companion:bar";
         display_mode = "layout";
-        show_layout_name = true;
+        show_layout_name = false;
         scroll_cycles_layout = true;
       };
 
