@@ -33,9 +33,14 @@ override any suggestion with your own naming style):
 ## Security Hardening
 
 - **No secrets on process command lines:** `canary-dispatch` reads token URLs
-  from root-only `/etc/canary/hooks.env` by hook name and feeds `curl --config -`
-  via stdin, so secret URLs and alert metadata never appear in `/proc/*/cmdline`
-  or `ps`.
+  from root-only `/etc/canary/hooks.env` by hook name and feeds both
+  `curl --config -` (HTTP tokens) and `dig -f -` (DNS tokens) over stdin, so
+  neither secret URLs, DNS token domains, nor alert metadata ever appear in
+  `/proc/*/cmdline` or `ps`.
+- **Root-only local alert log:** `canary-watch.service` writes honeyfile hit
+  records only to root-only `/var/log/canary/events.log` (`0700`/`0600`,
+  auto-trimmed at 512 KiB) rather than `journald`, so a compromised `wheel`
+  user running `journalctl` gets no indication that they tripped a trap.
 - **Symlink-safe deployment (`setpriv`):** `canary-deploy` verifies every path
   component under `$HOME` is non-symlink, drops privileges to `sroberts:users`
   before writing inside `$HOME` (feeding payload bytes over stdin from root),
@@ -107,8 +112,8 @@ sudo canary-test audit
 # On servers (sjr-outpost):
 sudo canary-test privesc
 
-# Check read-watcher logs
-journalctl -u canary-watch -n 20
+# Check local root-only honeyfile hit log (not emitted to journald)
+sudo tail -n 20 /var/log/canary/events.log
 ```
 
 ---

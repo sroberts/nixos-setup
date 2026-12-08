@@ -111,10 +111,12 @@ let
         domain="''${target#dns:}"
         domain="''${domain%.}"
         fqdn="''${l_detail:-x}.''${l_event:-x}.''${l_host:-x}.''${domain}"
+        # Pass the query FQDN to dig over stdin (`-f -`) so the secret DNS
+        # token domain never appears in `/proc/<pid>/cmdline`.
         if [ "$strict" -eq 1 ]; then
-          dig +short +time=3 +tries=1 "$fqdn" A >/dev/null
+          printf '%s A\n' "$fqdn" | dig +short +time=3 +tries=1 -f - >/dev/null
         else
-          dig +short +time=2 +tries=1 "$fqdn" A >/dev/null 2>&1 || true
+          printf '%s A\n' "$fqdn" | dig +short +time=2 +tries=1 -f - >/dev/null 2>&1 || true
         fi
       else
         # Neutral User-Agent carrying compact triage metadata without the word
@@ -534,6 +536,8 @@ let
       }
 
       declare -A last_fired=()
+      event_log="/var/log/canary/events.log"
+      umask 077
 
       # Tail only new records (`-n 0`) and follow rotation (`-F`).
       while IFS= read -r line; do
@@ -571,7 +575,17 @@ let
         fi
         last_fired[$tag]="$now"
 
-        echo "canary-watch: honeyfile access detected tag=$tag comm=''${comm:-unknown} exe=''${exe:-unknown} uid=''${uid:-unknown}" >&2
+        # Log detections only to root-only `/var/log/canary/events.log` (0600),
+        # NOT to journald (which `wheel` can read), so a local attacker cannot
+        # tell from `journalctl` that they tripped a honeyfile.
+        ts="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        printf '%s tag=%s comm=%s exe=%s uid=%s\n' \
+          "$ts" "$tag" "''${comm:-unknown}" "''${exe:-unknown}" "''${uid:-unknown}" \
+          >> "$event_log" 2>/dev/null || true
+        if [ -f "$event_log" ] && [ "$(wc -c < "$event_log" 2>/dev/null || echo 0)" -gt 524288 ]; then
+          tail -n 500 "$event_log" > "''${event_log}.tmp" 2>/dev/null && mv -f "''${event_log}.tmp" "$event_log" || true
+        fi
+
         canary-dispatch audit "access-''${tag}" "''${comm:-unknown}-uid''${uid:-x}" &
       done < <(tail -Fn0 "$audit_log")
     '';
@@ -1175,6 +1189,10 @@ let
         done < <(jq -r '.files[]? | select(.watch != false) | (.auditKey // ("canary_" + .tag))' "${manifestPath}")
       fi
       echo "Active auditctl watches matching manifest: $watch_count"
+      if [ -r /var/log/canary/events.log ]; then
+        event_count="$(wc -l < /var/log/canary/events.log || echo 0)"
+        echo "Recorded honeyfile access events (/var/log/canary/events.log): $event_count"
+      fi
       for unit in canary-deploy.service canary-audit-rules.service canary-watch.service; do
         printf '  %-28s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || true)"
       done
@@ -1392,7 +1410,10 @@ in
         RestartSec = 5;
         SyslogIdentifier = "canary-watch";
         # Tight sandboxing: root only needs read access to /var/log/audit and
-        # /etc/canary plus outbound DNS/HTTPS.
+        # /etc/canary, root-only /var/log/canary for local alert records, plus
+        # outbound DNS/HTTPS.
+        LogsDirectory = "canary";
+        LogsDirectoryMode = "0700";
         ProtectSystem = "strict";
         ProtectHome = true;
         PrivateTmp = true;
