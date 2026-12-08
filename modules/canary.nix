@@ -8,11 +8,14 @@
 #   (the same pattern as `/etc/restic/home-password` and `wishlist-ts-setup`).
 #
 #   Honeyfiles are materialized as real 0600 files owned by the user with
-#   realistic older mtimes — never symlinks into /nix/store. Backup AWS key
-#   environment variables (BACKUP_AWS_ACCESS_KEY_ID / BACKUP_AWS_SECRET_ACCESS_KEY)
-#   are written to a user-chosen neutral file under `~/.config/environment.d/`
-#   and loaded by a generic environment.d shell hook (no mention of "canary" in
-#   `/etc/zshenv` or `/etc/zshrc`).
+#   randomized realistic older mtimes — never symlinks into /nix/store. AWS
+#   key environment variables (randomized backup/storage variable names, chosen
+#   on-device during `sudo canary-setup`) are written to a randomized neutral
+#   file under `~/.config/environment.d/` and loaded by a generic environment.d
+#   shell hook (no mention of "canary" in `/etc/zshenv` or `/etc/zshrc`).
+#   Target paths, payload filenames, mtimes, and auditd watch keys (`fs_<hex>`)
+#   are all randomized on-device at setup time so reading this public module
+#   does not reveal which files or env vars are traps.
 #
 #   Every systemd unit gates on `ConditionPathExists` and every PAM hook is
 #   `optional` + non-blocking (3s timeout in background), so hosts build, boot,
@@ -233,7 +236,10 @@ let
   };
 
   # Loads dynamic `auditctl -w` read watches from `/etc/canary/manifest.json`
-  # so decoy file paths never appear in `/nix/store` or `security.audit.rules`.
+  # using per-host randomized opaque audit keys (`fs_<hex>`) so neither decoy
+  # file paths nor predictable `canary_*` keys appear in `/nix/store` or
+  # `audit.log`. Tracks installed keys in `/run/canary-audit-keys` so re-runs
+  # remove only our own previous watches cleanly.
   canaryAuditRules = pkgs.writeShellApplication {
     name = "canary-audit-rules";
     runtimeInputs = with pkgs; [
@@ -246,44 +252,64 @@ let
         exit 0
       fi
 
-      # Clear any previously loaded canary_* watches so re-runs stay idempotent.
+      state_keys="/run/canary-audit-keys"
+      declare -A known_keys=()
+      if [ -r "$state_keys" ]; then
+        while IFS= read -r k; do
+          [ -n "$k" ] && known_keys["$k"]=1
+        done < "$state_keys"
+      fi
+      while IFS= read -r k; do
+        [ -n "$k" ] && known_keys["$k"]=1
+      done < <(jq -r '.files[]? | (.auditKey // ("canary_" + .tag))' "${manifestPath}")
+
+      # Clear any previously loaded watches belonging to this module.
       while IFS= read -r rule; do
+        key=""
         case "$rule" in
-          *"-k canary_"*)
-            # shellcheck disable=SC2086
-            auditctl -d ''${rule#-w } >/dev/null 2>&1 || auditctl ''${rule/-w /-W } >/dev/null 2>&1 || true
-            ;;
+          *"-k "*) key="''${rule##*-k }" ;;
         esac
+        key="''${key%% *}"
+        if [ -n "$key" ] && { [ -n "''${known_keys[$key]:-}" ] || [[ "$key" == canary_* ]]; }; then
+          # shellcheck disable=SC2086
+          auditctl -d ''${rule#-w } >/dev/null 2>&1 || auditctl ''${rule/-w /-W } >/dev/null 2>&1 || true
+        fi
       done < <(auditctl -l 2>/dev/null || true)
 
-      while IFS=$'\t' read -r tag target; do
-        [ -n "$tag" ] && [ -n "$target" ] || continue
+      : > "$state_keys"
+      chmod 0600 "$state_keys"
+
+      while IFS=$'\t' read -r audit_key target; do
+        [ -n "$audit_key" ] && [ -n "$target" ] || continue
         if [ ! -e "$target" ]; then
           echo "canary-audit-rules: skipping missing target $target" >&2
           continue
         fi
-        auditctl -w "$target" -p r -k "canary_''${tag}"
+        auditctl -w "$target" -p r -k "$audit_key"
+        printf '%s\n' "$audit_key" >> "$state_keys"
       done < <(
-        jq -r '.files[]? | select(.watch != false) | [.tag, .target] | @tsv' \
+        jq -r '.files[]? | select(.watch != false) | [(.auditKey // ("canary_" + .tag)), .target] | @tsv' \
           "${manifestPath}"
       )
     '';
   };
 
-  # Follows `/var/log/audit/audit.log` for `key="canary_<tag>"` SYSCALL hits,
-  # filters out immutable Nix-store benign readers (restic, canary-deploy,
-  # systemd, auditctl), rate-limits per tag, and dispatches AUDIT_TOKEN_URL.
+  # Follows `/var/log/audit/audit.log` for SYSCALL hits matching the per-host
+  # randomized audit keys in `/etc/canary/manifest.json`, filters out immutable
+  # Nix-store benign readers (restic, canary-deploy, systemd, auditctl),
+  # rate-limits per tag, and dispatches AUDIT_TOKEN_URL.
   canaryWatch = pkgs.writeShellApplication {
     name = "canary-watch";
     runtimeInputs = with pkgs; [
       coreutils
       gnugrep
       gnused
+      jq
       canaryDispatch
     ];
     text = ''
-      if [ ! -r "${hooksEnv}" ]; then
-        echo "canary-watch: ${hooksEnv} not present; exiting cleanly"
+      if [ ! -r "${hooksEnv}" ] || [ ! -r "${manifestPath}" ]; then
+        echo "canary-watch: config not seeded; exiting cleanly"
         exit 0
       fi
 
@@ -294,6 +320,20 @@ let
 
       if [ -z "''${AUDIT_TOKEN_URL:-}" ]; then
         echo "canary-watch: AUDIT_TOKEN_URL not configured; exiting cleanly"
+        exit 0
+      fi
+
+      declare -A key_to_tag=()
+      while IFS=$'\t' read -r audit_key tag; do
+        [ -n "$audit_key" ] && [ -n "$tag" ] || continue
+        key_to_tag["$audit_key"]="$tag"
+      done < <(
+        jq -r '.files[]? | select(.watch != false) | [(.auditKey // ("canary_" + .tag)), .tag] | @tsv' \
+          "${manifestPath}"
+      )
+
+      if [ "''${#key_to_tag[@]}" -eq 0 ]; then
+        echo "canary-watch: no watched honeyfiles in manifest; exiting cleanly"
         exit 0
       fi
 
@@ -334,16 +374,18 @@ let
       # Tail only new records (`-n 0`) and follow rotation (`-F`).
       while IFS= read -r line; do
         case "$line" in
-          *'type=SYSCALL'*'key="canary_'*) ;;
+          *'type=SYSCALL'*'key="'*) ;;
           *) continue ;;
         esac
 
-        tag="$(printf '%s\n' "$line" | sed -nE 's/.*key="canary_([^"]+)".*/\1/p')"
+        key="$(printf '%s\n' "$line" | sed -nE 's/.*key="([^"]+)".*/\1/p')"
+        [ -n "$key" ] || continue
+        tag="''${key_to_tag[$key]:-}"
+        [ -n "$tag" ] || continue
+
         exe="$(printf '%s\n' "$line" | sed -nE 's/.*exe="([^"]+)".*/\1/p')"
         comm="$(printf '%s\n' "$line" | sed -nE 's/.*comm="([^"]+)".*/\1/p')"
         uid="$(printf '%s\n' "$line" | sed -nE 's/.* uid=([0-9]+).*/\1/p')"
-
-        [ -n "$tag" ] || continue
 
         if is_ignored_exe "''${exe:-}"; then
           continue
@@ -364,6 +406,9 @@ let
 
   # Interactive wizard (`sudo canary-setup`) that populates `/etc/canary/`
   # without ever putting secrets in shell history, argv, Git, or /nix/store.
+  # Randomizes env var names, environment.d filenames, target honeyfile paths,
+  # mtimes, payload filenames, and auditd watch keys ON-DEVICE at setup time so
+  # reading this public module does not reveal which items are canaries.
   canarySetup = pkgs.writeShellApplication {
     name = "canary-setup";
     runtimeInputs = with pkgs; [
@@ -384,6 +429,31 @@ let
       tmp_manifest=""
       trap 'rm -f "''${tmp_hooks:-}" "''${tmp_manifest:-}"' EXIT
 
+      # On-device randomization helpers (backed by /dev/urandom, never fixed in Nix).
+      rand_hex() {
+        od -An -tx1 -N "$1" /dev/urandom | tr -d ' \n'
+      }
+
+      rand_int() {
+        shuf -i "''${1}-''${2}" -n 1 --random-source=/dev/urandom
+      }
+
+      rand_pick() {
+        printf '%s\n' "$@" | shuf -n 1 --random-source=/dev/urandom
+      }
+
+      # Random historical mtime 35–420 days in the past (daytime-skewed).
+      rand_past_mtime() {
+        local now days_ago hour minute second ts
+        now="$(date -u +%s)"
+        days_ago="$(rand_int 35 420)"
+        hour="$(rand_int 8 22)"
+        minute="$(rand_int 0 59)"
+        second="$(rand_int 0 59)"
+        ts=$((now - days_ago * 86400 - hour * 3600 - minute * 60 - second))
+        date -u -d "@$ts" '+%Y-%m-%dT%H:%M:%SZ'
+      }
+
       # Load existing hooks.env as defaults if present.
       SSH_TOKEN_URL=""
       SSH_IGNORE_TAILSCALE="0"
@@ -396,8 +466,11 @@ let
       fi
 
       echo "=== Canarytokens host setup ($(hostname -s 2>/dev/null || hostname)) ==="
-      echo "Mint tokens at https://canarytokens.org/nest/ first."
-      echo "Keep all Canarytoken manage/delete URLs in 1Password — never on this host."
+      echo "Service: https://canarytokens.org/nest/ (Thinkst Canarytokens)"
+      echo "  - Every prompt below names the exact Canarytoken type to mint on /nest/."
+      echo "  - Suggested env var names, filenames, mtimes, and audit keys are randomized"
+      echo "    on-device from /dev/urandom (or type your own to match your personal style)."
+      echo "  - Save every token's manage/delete URL in 1Password — never on this host."
       echo
 
       prompt_secret() {
@@ -437,12 +510,21 @@ let
         fi
       }
 
-      echo "--- 1. Active alert hooks (HTTP URL or dns:<token-domain>) ---"
-      SSH_TOKEN_URL="$(prompt_secret "SSH login token URL" "$SSH_TOKEN_URL")"
-      SSH_IGNORE_TAILSCALE="$(prompt_text "Ignore Tailscale 100.64.0.0/10 IPs for SSH alerts? (0=alert all, 1=non-tailnet only)" "$SSH_IGNORE_TAILSCALE")"
-      PRIVESC_TOKEN_URL="$(prompt_secret "sudo/su privilege escalation token URL (active on servers)" "$PRIVESC_TOKEN_URL")"
-      AUDIT_TOKEN_URL="$(prompt_secret "Honeyfile read-watcher (auditd) token URL" "$AUDIT_TOKEN_URL")"
-      AUDIT_COOLDOWN_SECS="$(prompt_text "Audit alert cooldown seconds per file" "$AUDIT_COOLDOWN_SECS")"
+      echo "--- 1. Active Linux alert hooks ---"
+      echo "Canarytoken type on /nest/: 'Web bug / URL token' (paste the http(s):// URL)"
+      echo "                         OR 'DNS token' (enter as: dns:<token-hostname>)"
+      echo
+      echo "  [SSH login hook] Fired by pam_exec whenever an sshd session opens."
+      SSH_TOKEN_URL="$(prompt_secret "  SSH login token URL (Web bug/URL or dns:<host>)" "$SSH_TOKEN_URL")"
+      SSH_IGNORE_TAILSCALE="$(prompt_text "  Ignore Tailscale 100.64.0.0/10 IPs for SSH alerts? (0=alert all, 1=non-tailnet only)" "$SSH_IGNORE_TAILSCALE")"
+      echo
+      echo "  [Privilege escalation hook] Fired by pam_exec on sudo/su (active on servers)."
+      PRIVESC_TOKEN_URL="$(prompt_secret "  sudo/su token URL (Web bug/URL or dns:<host>)" "$PRIVESC_TOKEN_URL")"
+      echo
+      echo "  [Honeyfile read-watcher] Fired by auditd/canary-watch when any non-backup"
+      echo "  process reads a watched honeyfile on disk."
+      AUDIT_TOKEN_URL="$(prompt_secret "  auditd read-watcher token URL (Web bug/URL or dns:<host>)" "$AUDIT_TOKEN_URL")"
+      AUDIT_COOLDOWN_SECS="$(prompt_text "  Audit alert cooldown seconds per file" "$AUDIT_COOLDOWN_SECS")"
       echo
 
       tmp_hooks="$(mktemp "${cfg.configDir}/.hooks.XXXXXX")"
@@ -466,31 +548,58 @@ let
       declare -a stale_files=()
 
       echo "--- 2. Backup AWS key environment variables ---"
-      cur_env_target="$(printf '%s' "$manifest_json" | jq -r '.env.target // empty')"
-      cur_aws_id="$(printf '%s' "$manifest_json" | jq -r '.env.vars.BACKUP_AWS_ACCESS_KEY_ID // empty')"
-      cur_aws_secret="$(printf '%s' "$manifest_json" | jq -r '.env.vars.BACKUP_AWS_SECRET_ACCESS_KEY // empty')"
+      echo "Canarytoken type on /nest/: 'AWS Keys' (fires via Thinkst's decoy AWS account"
+      echo "whenever an attacker/stealer tries the Access Key ID + Secret Access Key)."
+      echo "Variable names and ~/.config/environment.d/ filename are randomized on-device."
+      echo
 
-      aws_id="$(prompt_secret "BACKUP_AWS_ACCESS_KEY_ID (from AWS API Key Canarytoken)" "$cur_aws_id")"
-      aws_secret="$(prompt_secret "BACKUP_AWS_SECRET_ACCESS_KEY" "$cur_aws_secret")"
+      cur_env_target="$(printf '%s' "$manifest_json" | jq -r '.env.target // empty')"
+      cur_id_var="$(printf '%s' "$manifest_json" | jq -r '.env.vars // {} | keys[] | select(test("KEY_ID$|ACCESS_KEY_ID$"))' | head -n1)"
+      cur_secret_var="$(printf '%s' "$manifest_json" | jq -r '.env.vars // {} | keys[] | select(test("SECRET"))' | head -n1)"
+      cur_aws_id=""
+      cur_aws_secret=""
+      if [ -n "$cur_id_var" ]; then
+        cur_aws_id="$(printf '%s' "$manifest_json" | jq -r --arg k "$cur_id_var" '.env.vars[$k] // empty')"
+      fi
+      if [ -n "$cur_secret_var" ]; then
+        cur_aws_secret="$(printf '%s' "$manifest_json" | jq -r --arg k "$cur_secret_var" '.env.vars[$k] // empty')"
+      fi
+
+      rand_prefix="$(rand_pick \
+        S3_BACKUP OFFSITE_BACKUP_AWS ARCHIVE_S3 SNAPSHOT_AWS \
+        VAULT_BACKUP_AWS COLDSTORE_S3 RESTIC_S3 SYNC_BACKUP_AWS \
+        DR_BACKUP_AWS MEDIA_ARCHIVE_AWS)"
+      default_id_var="''${cur_id_var:-''${rand_prefix}_ACCESS_KEY_ID}"
+      default_secret_var="''${cur_secret_var:-''${rand_prefix}_SECRET_ACCESS_KEY}"
+
+      aws_id="$(prompt_secret "  AWS Access Key ID (from /nest/ 'AWS Keys' token)" "$cur_aws_id")"
+      aws_secret="$(prompt_secret "  AWS Secret Access Key" "$cur_aws_secret")"
       if [ -n "$aws_id" ] && [ -n "$aws_secret" ]; then
-        env_filename="$(prompt_text "Neutral filename under ~/.config/environment.d/" "''${cur_env_target##*/}")"
-        [ -n "$env_filename" ] || env_filename="50-backup.conf"
+        id_var_name="$(prompt_text "  Env var name for Access Key ID (avoid bare AWS_ACCESS_KEY_ID)" "$default_id_var")"
+        secret_var_name="$(prompt_text "  Env var name for Secret Key" "$default_secret_var")"
+        rand_env_num="$(rand_int 20 89)"
+        rand_env_stem="$(rand_pick storage sync archive backup s3 env local cloud)"
+        default_env_file="''${cur_env_target##*/}"
+        [ -n "$default_env_file" ] || default_env_file="''${rand_env_num}-''${rand_env_stem}.conf"
+        env_filename="$(prompt_text "  Neutral filename under ~/.config/environment.d/" "$default_env_file")"
         env_target="''${user_home}/.config/environment.d/''${env_filename}"
-        env_mtime="$(prompt_text "Realistic mtime (ISO-8601)" "2026-03-10T11:15:00Z")"
+        env_mtime="$(prompt_text "  Realistic mtime (ISO-8601)" "$(rand_past_mtime)")"
         if [ -n "$cur_env_target" ] && [ "$cur_env_target" != "$env_target" ]; then
           stale_files+=("$cur_env_target")
         fi
         manifest_json="$(printf '%s' "$manifest_json" | jq \
           --arg target "$env_target" \
           --arg mtime "$env_mtime" \
-          --arg id "$aws_id" \
-          --arg secret "$aws_secret" \
+          --arg k_id "$id_var_name" \
+          --arg v_id "$aws_id" \
+          --arg k_sec "$secret_var_name" \
+          --arg v_sec "$aws_secret" \
           '.env = {
             target: $target,
             mtime: $mtime,
             vars: {
-              BACKUP_AWS_ACCESS_KEY_ID: $id,
-              BACKUP_AWS_SECRET_ACCESS_KEY: $secret
+              ($k_id): $v_id,
+              ($k_sec): $v_sec
             }
           }')"
       elif [ -z "$aws_id" ] && [ -z "$aws_secret" ]; then
@@ -502,56 +611,104 @@ let
       echo
 
       echo "--- 3. Honeyfiles ---"
-      echo "Each source file is copied into root-only ${payloadsDir} and deployed"
-      echo "to the target path as a real 0600 file. Once deployment succeeds, the"
-      echo "original downloaded source file(s) and any replaced decoys are removed"
-      echo "automatically (nothing is deleted if you cancel before deployment)."
+      echo "Each source file is copied into root-only ${payloadsDir} under a random ID"
+      echo "and deployed to the target path as a real 0600 file with a randomized past"
+      echo "mtime and an opaque auditd watch key. Once deployment succeeds, the original"
+      echo "downloaded source file(s) and any replaced decoys are removed automatically."
       echo
 
       declare -a imported_sources=()
 
+      # On-device randomized realistic target path generator (no fixed filenames
+      # hardcoded in this public repo).
+      suggest_target() {
+        local kind="$1"
+        local yr stem subdir base
+        yr="$(rand_pick 2024 2025 2026)"
+        case "$kind" in
+          word)
+            subdir="$(rand_pick Documents "Documents/Admin" "Documents/Notes" "Documents/Finance")"
+            stem="$(rand_pick recovery-notes account-inventory home-network-plan tax-prep-notes estate-checklist)"
+            printf '%s/%s/%s-%s.docx' "$user_home" "$subdir" "$yr" "$stem"
+            ;;
+          excel)
+            subdir="$(rand_pick Documents "Documents/Finance" "Documents/Admin" "Documents/Archive")"
+            stem="$(rand_pick budget-forecast accounts-ledger expenses-summary portfolio-sheet tax-worksheet)"
+            printf '%s/%s/%s-%s.xlsx' "$user_home" "$subdir" "$yr" "$stem"
+            ;;
+          pdf)
+            subdir="$(rand_pick Documents "Documents/Statements" "Documents/Archive" "Documents/Finance")"
+            stem="$(rand_pick tax-return-summary wire-instructions account-statement annual-summary policy-schedule)"
+            printf '%s/%s/%s-%s.pdf' "$user_home" "$subdir" "$yr" "$stem"
+            ;;
+          mcp)
+            subdir="$(rand_pick infra-tools ops-archive homelab-scripts internal-admin legacy-sync)"
+            base="$(rand_pick .mcp.json mcp.json)"
+            printf '%s/Projects/%s/%s' "$user_home" "$subdir" "$base"
+            ;;
+          *)
+            printf '%s/Documents/%s-%s.dat' "$user_home" "$yr" "$(rand_hex 4)"
+            ;;
+        esac
+      }
+
       add_honeyfile_slot() {
         local slot_tag="$1"
         local slot_label="$2"
-        local default_dir="$3"
-        local default_mtime="$4"
-        local check_mcp="$5"
+        local nest_type="$3"
+        local trigger_note="$4"
+        local suggest_kind="$5"
+        local check_mcp="$6"
 
-        local existing_target existing_source
+        echo "[$slot_label]"
+        echo "  Canarytoken type on /nest/: $nest_type"
+        echo "  Triggers when: $trigger_note"
+
+        local existing_target existing_source existing_audit_key
         existing_target="$(printf '%s' "$manifest_json" | jq -r --arg t "$slot_tag" '.files[]? | select(.tag == $t) | .target' | head -n1)"
         existing_source="$(printf '%s' "$manifest_json" | jq -r --arg t "$slot_tag" '.files[]? | select(.tag == $t) | .source' | head -n1)"
+        existing_audit_key="$(printf '%s' "$manifest_json" | jq -r --arg t "$slot_tag" '.files[]? | select(.tag == $t) | .auditKey // empty' | head -n1)"
         if [ -n "$existing_target" ]; then
-          echo "[$slot_label] currently deployed to: $existing_target"
+          echo "  Currently deployed to: $existing_target"
           local replace
-          replace="$(prompt_text "Replace this slot? (y/N)" "N")"
+          replace="$(prompt_text "  Replace this slot? (y/N)" "N")"
           case "$replace" in
             y | Y | yes | YES) ;;
-            *) return 0 ;;
+            *)
+              echo
+              return 0
+              ;;
           esac
         fi
 
         local src_path
-        src_path="$(prompt_text "[$slot_label] Source file to import (e.g. ~/Downloads/..., removed after deploy; Enter to skip)" "")"
-        [ -n "$src_path" ] || return 0
+        src_path="$(prompt_text "  Source file to import (e.g. ~/Downloads/..., removed after deploy; Enter to skip)" "")"
+        if [ -z "$src_path" ]; then
+          echo
+          return 0
+        fi
         src_path="''${src_path/#\~/$user_home}"
         if [ ! -r "$src_path" ]; then
           echo "  warning: cannot read $src_path — skipping $slot_label" >&2
+          echo
           return 0
         fi
 
+        local default_target="''${existing_target:-$(suggest_target "$suggest_kind")}"
         local target_path
         while true; do
-          target_path="$(prompt_text "[$slot_label] Target path to plant decoy (e.g. ''${default_dir}/<realistic-name>)" "$existing_target")"
+          target_path="$(prompt_text "  Target path (randomized default, or type your own)" "$default_target")"
           target_path="''${target_path/#\~/$user_home}"
           if [ -z "$target_path" ]; then
             echo "  skipped (no target path)"
+            echo
             return 0
           fi
           if [ "$check_mcp" = "1" ]; then
             case "$target_path" in
               "$user_home/.claude"* | "$user_home/.gemini"* | "$user_home/.hermes"* | "$user_home/.config/claude"*)
                 echo "  refused: do not place decoy mcp.json in an auto-loaded agent config path ($target_path)!" >&2
-                echo "  pick a realistic decoy project folder instead (e.g. $user_home/Projects/infra-archive/.mcp.json)." >&2
+                echo "  pick a decoy project folder instead (e.g. $(suggest_target mcp))." >&2
                 continue
                 ;;
             esac
@@ -560,14 +717,18 @@ let
         done
 
         local mtime
-        mtime="$(prompt_text "[$slot_label] Realistic mtime (ISO-8601)" "$default_mtime")"
+        mtime="$(prompt_text "  Realistic past mtime (randomized ISO-8601)" "$(rand_past_mtime)")"
 
         local ext="''${src_path##*.}"
-        local dest_payload="${payloadsDir}/''${slot_tag}.''${ext}"
+        local payload_id
+        payload_id="$(rand_hex 6)"
+        local dest_payload="${payloadsDir}/''${payload_id}.''${ext}"
         cp "$src_path" "$dest_payload"
         chmod 0600 "$dest_payload"
         chown root:root "$dest_payload"
         echo "  staged in $dest_payload (original will be removed after deploy succeeds)"
+
+        local audit_key="''${existing_audit_key:-fs_$(rand_hex 4)}"
 
         if [ -n "$existing_target" ] && [ "$existing_target" != "$target_path" ]; then
           stale_files+=("$existing_target")
@@ -581,32 +742,65 @@ let
 
         manifest_json="$(printf '%s' "$manifest_json" | jq \
           --arg tag "$slot_tag" \
+          --arg nestType "$nest_type" \
+          --arg auditKey "$audit_key" \
           --arg source "$dest_payload" \
           --arg target "$target_path" \
           --arg mtime "$mtime" \
           '.files = ([.files[]? | select(.tag != $tag)] + [{
             tag: $tag,
+            tokenType: $nestType,
+            auditKey: $auditKey,
             source: $source,
             target: $target,
             mode: "0600",
             mtime: $mtime,
             watch: true
           }])')"
+        echo
       }
 
-      add_honeyfile_slot "word" "Word document (.docx)" "$user_home/Documents" "2026-01-22T15:40:00Z" "0"
-      add_honeyfile_slot "excel" "Excel spreadsheet (.xlsx)" "$user_home/Documents" "2026-02-08T10:15:00Z" "0"
-      add_honeyfile_slot "pdf" "PDF document (.pdf)" "$user_home/Documents" "2026-02-27T18:05:00Z" "0"
-      add_honeyfile_slot "mcp" "MCP config (mcp.json)" "$user_home/Projects" "2026-03-19T14:50:00Z" "1"
+      add_honeyfile_slot \
+        "word" \
+        "Word document (.docx)" \
+        "Microsoft Word Document" \
+        "opened in Word/Office (remote template fetch) OR read locally (auditd)" \
+        "word" \
+        "0"
+
+      add_honeyfile_slot \
+        "excel" \
+        "Excel spreadsheet (.xlsx)" \
+        "Microsoft Excel Document" \
+        "opened in Excel/Office (external resource fetch) OR read locally (auditd)" \
+        "excel" \
+        "0"
+
+      add_honeyfile_slot \
+        "pdf" \
+        "PDF document (.pdf)" \
+        "Acrobat Reader PDF Document" \
+        "opened in Acrobat/PDF reader (embedded DNS/HTTP link) OR read locally (auditd)" \
+        "pdf" \
+        "0"
+
+      add_honeyfile_slot \
+        "mcp" \
+        "MCP config (mcp.json)" \
+        "MCP Configuration" \
+        "attacker/agent parses and connects to the decoy MCP server OR read locally (auditd)" \
+        "mcp" \
+        "1"
 
       while true; do
-        more="$(prompt_text "Add another honeyfile (e.g. ~/.aws/credentials, ~/.kube/config, WireGuard, SQL)? (y/N)" "N")"
+        more="$(prompt_text "Add another honeyfile (e.g. AWS Keys ~/.aws/credentials, Kubeconfig, WireGuard VPN, MySQL Dump)? (y/N)" "N")"
         case "$more" in
           y | Y | yes | YES)
-            custom_tag="$(prompt_text "Short tag name (alphanumeric, e.g. kubeconfig, wireguard, sqldump)" "")"
+            custom_tag="$(prompt_text "  Short tag name (alphanumeric, e.g. kubeconfig, wireguard, sqldump)" "")"
             [ -n "$custom_tag" ] || continue
             custom_tag="$(printf '%s' "$custom_tag" | tr -cd 'a-zA-Z0-9_-')"
-            add_honeyfile_slot "$custom_tag" "Custom ($custom_tag)" "$user_home" "2026-02-11T12:00:00Z" "0"
+            custom_type="$(prompt_text "  Canarytoken type on /nest/ (e.g. Kubeconfig, WireGuard VPN, MySQL Dump, AWS Keys)" "Custom Canarytoken")"
+            add_honeyfile_slot "$custom_tag" "Custom ($custom_tag)" "$custom_type" "used/opened by an attacker OR read locally (auditd)" "custom" "0"
             ;;
           *) break ;;
         esac
@@ -658,6 +852,7 @@ let
     runtimeInputs = with pkgs; [
       audit
       coreutils
+      gnugrep
       jq
       systemd
     ];
@@ -687,32 +882,42 @@ let
       if [ -r "${manifestPath}" ]; then
         echo
         echo "Deployed honeyfiles:"
-        jq -r '.files[]? | [.tag, .target, (.watch // true | tostring)] | @tsv' "${manifestPath}" \
-          | while IFS=$'\t' read -r tag target watch; do
+        jq -r '.files[]? | [.tag, (.tokenType // "Canarytoken"), (.auditKey // ("canary_" + .tag)), .target, (.watch // true | tostring)] | @tsv' "${manifestPath}" \
+          | while IFS=$'\t' read -r tag ttype akey target watch; do
               state="MISSING"
               if [ -L "$target" ]; then
                 state="WARNING: symlink"
               elif [ -f "$target" ]; then
                 state="ok ($(stat -c '%a %U:%G' "$target"))"
               fi
-              printf '  - %-12s %s  [watch=%s, %s]\n' "$tag" "$target" "$watch" "$state"
+              printf '  - %-10s %-26s %s  [key=%s watch=%s %s]\n' "$tag" "($ttype)" "$target" "$akey" "$watch" "$state"
             done
 
         env_target="$(jq -r '.env.target // empty' "${manifestPath}")"
         if [ -n "$env_target" ]; then
+          env_vars="$(jq -r '.env.vars // {} | keys | join(", ")' "${manifestPath}")"
           env_state="MISSING"
           if [ -f "$env_target" ] && [ ! -L "$env_target" ]; then
             env_state="ok ($(stat -c '%a %U:%G' "$env_target"))"
           fi
-          printf '  - %-12s %s  [%s]\n' "env" "$env_target" "$env_state"
+          printf '  - %-10s %-26s %s  [vars=%s %s]\n' "env" "(AWS Keys)" "$env_target" "$env_vars" "$env_state"
         fi
       else
         echo "manifest.json: not seeded (run: sudo canary-setup)"
       fi
 
       echo
-      watch_count="$(auditctl -l 2>/dev/null | grep -c 'canary_' || true)"
-      echo "Active auditctl canary_* watches: $watch_count"
+      watch_count=0
+      if [ -r "${manifestPath}" ]; then
+        active_rules="$(auditctl -l 2>/dev/null || true)"
+        while IFS= read -r k; do
+          [ -n "$k" ] || continue
+          if printf '%s\n' "$active_rules" | grep -Fq -- "-k $k"; then
+            watch_count=$((watch_count + 1))
+          fi
+        done < <(jq -r '.files[]? | select(.watch != false) | (.auditKey // ("canary_" + .tag))' "${manifestPath}")
+      fi
+      echo "Active auditctl watches matching manifest: $watch_count"
       for unit in canary-deploy.service canary-audit-rules.service canary-watch.service; do
         printf '  %-28s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || true)"
       done

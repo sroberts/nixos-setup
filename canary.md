@@ -1,106 +1,86 @@
 # Canarytokens Host Defense Runbook
 
-Programmatic [Canarytokens](https://canarytokens.org/nest/) integration for
-`sjr-fw13` and `sjr-outpost`, implemented in [`modules/canary.nix`](modules/canary.nix).
+Programmatic [Thinkst Canarytokens](https://canarytokens.org/nest/) integration
+for `sjr-fw13` and `sjr-outpost`, implemented in [`modules/canary.nix`](modules/canary.nix).
+
+## OpSec & On-Device Randomization
 
 Because this repository is public and `/nix/store` is world-readable, **no
-token URLs, AWS keys, decoy payloads, or decoy filenames live in Git or Nix**.
-Every secret lives under root-only `/etc/canary/` (`0700`/`0600`) on each host.
-Until you seed a host with `sudo canary-setup`, every canary service and PAM
-hook is a clean no-op.
+token URLs, AWS keys, decoy payloads, decoy filenames, env var names, or
+timestamps live in Git or Nix**. Every secret lives under root-only
+`/etc/canary/` (`0700`/`0600`) on each host. Until you seed a host with
+`sudo canary-setup`, every canary service and PAM hook is a clean no-op.
+
+To ensure that even an attacker reading `modules/canary.nix` on GitHub cannot
+identify which files, env vars, or audit keys are traps, **`sudo canary-setup`
+randomizes every fingerprint on-device from `/dev/urandom`** (and lets you
+override any suggestion with your own naming style):
+
+- **Environment variable names & drop-in filename:** Picks a fresh random
+  backup/storage prefix (e.g. `OFFSITE_BACKUP_AWS_*`, `ARCHIVE_S3_*`,
+  `COLDSTORE_S3_*`, etc.) and a random `~/.config/environment.d/<nn>-<stem>.conf`
+  filename rather than a fixed variable or file name.
+- **Target honeyfile paths & names:** Generates a fresh random subdirectory and
+  plausible filename per run (`.docx`, `.xlsx`, `.pdf`, `.mcp.json`), and
+  stores payloads under opaque random IDs in `/etc/canary/payloads/<hex>.<ext>`.
+- **Timestamps (`mtime`):** Assigns every deployed file and env drop-in a
+  distinct random timestamp 35–420 days in the past.
+- **Auditd watch keys:** Assigns an opaque random key (`fs_<hex>`) per watched
+  file rather than predictable `canary_word` / `canary_pdf` labels.
 
 ---
 
-## What gets deployed
+## Definitive Canarytoken Mapping (`https://canarytokens.org/nest/`)
 
-1. **Honeyfiles** (materialized as real `0600` files owned by `sroberts:users`
-   with realistic older `mtime`s — never `/nix/store` symlinks):
-   - **Word document (`.docx`)**
-   - **Excel spreadsheet (`.xlsx`)**
-   - **PDF document (`.pdf`)**
-   - **MCP config (`mcp.json`)** — placed in a decoy project folder, *not* in
-     an auto-loaded agent path (`~/.claude*`, `~/.gemini*`, `~/.hermes*`)
-   - Any additional decoys you want (`~/.aws/credentials`, `~/.kube/config`,
-     WireGuard `.conf`, MySQL `.sql`, etc.)
-2. **Backup AWS Key environment variables** (`BACKUP_AWS_ACCESS_KEY_ID` and
-   `BACKUP_AWS_SECRET_ACCESS_KEY`):
-   - Written to a neutral `0600` file under `~/.config/environment.d/` (e.g.
-     `50-backup.conf`) so systemd user sessions, Ghostty, and SSH shells all
-     export them without mentioning "canary" in `/etc/zshenv`.
-   - Uses `BACKUP_AWS_*` rather than bare `AWS_*` so legitimate `aws` CLI
-     usage never self-triggers the token, while `env` / secret-sweepers see a
-     high-value backup credential.
-3. **SSH login tripwire (`pam_exec`)** — enabled on all hosts:
-   - Non-blocking (`control = "optional"`, detached background request with a
-     3s timeout — can never hang or lock out SSH).
-   - Supports either HTTP Web Bug tokens or `dns:<token-domain>` tokens, and
-     can optionally ignore Tailscale `100.64.0.0/10` peers.
-4. **Privilege escalation tripwire (`sudo` / `su` via `pam_exec`)** — enabled
-   on headless servers (`profiles/server.nix`, i.e. `sjr-outpost`) and off by
-   default on desktop hosts (`sjr-fw13`) to avoid `nh os switch` noise.
-5. **Active honeyfile read-watcher (`auditd` + `canary-watch.service`)**:
-   - Dynamically loads `auditctl -w <target> -p r -k canary_<tag>` rules from
-     `/etc/canary/manifest.json` at runtime (keeping target paths out of
-     `/nix/store`).
-   - Ignores only immutable Nix-store benign binaries (`/nix/store/*-restic-*/bin/restic`,
-     `canary-deploy`, `systemd`, `auditctl`) so hourly backups on `sjr-fw13`
-     never cause false positives while passive decoys in your backup remain
-     live tripwires if the backup drive is stolen.
-   - Rate-limits alerts per file (default 300s cooldown).
+Mint **separate tokens per host** on [canarytokens.org/nest/](https://canarytokens.org/nest/)
+with descriptive memos so every alert tells you *which host* and *which trap*
+fired. Each prompt in `sudo canary-setup` also repeats the exact token type to
+select.
 
----
-
-## Step 1 — Mint tokens at `canarytokens.org/nest/`
-
-Mint **separate tokens per host** with descriptive memos so every alert tells
-you *which machine* and *which trap* fired (e.g. `sjr-fw13:pdf`,
-`sjr-outpost:ssh`):
-
-| Trap | Token type on `canarytokens.org/nest/` | Suggested memo |
-|---|---|---|
-| Word decoy | **Microsoft Word Document** | `<host>:word` |
-| Excel decoy | **Microsoft Excel Document** | `<host>:excel` |
-| PDF decoy | **Acrobat Reader PDF Document** | `<host>:pdf` |
-| MCP decoy | **MCP Configuration** | `<host>:mcp` |
-| Backup AWS env var | **AWS Keys** | `<host>:env-backup-aws` |
-| SSH login hook | **Web bug / URL** (or **DNS**) | `<host>:ssh` |
-| `sudo`/`su` hook *(servers)* | **Web bug / URL** (or **DNS**) | `<host>:privesc` |
-| Honeyfile read-watcher | **Web bug / URL** (or **DNS**) | `<host>:audit-read` |
+| Local Trap | Exact Token Type on `canarytokens.org/nest/` | Host Mechanism | What Triggers the Alert |
+|---|---|---|---|
+| **SSH login hook** *(all hosts)* | **Web bug / URL token** *(or **DNS token**, entered as `dns:<hostname>`)* | `pam_exec` on `sshd` (`optional`, detached 3s timeout) | Any SSH `open_session` (optionally skipping `100.64.0.0/10` Tailscale peers). Encodes host, user, and source IP. |
+| **`sudo` / `su` hook** *(servers only: `sjr-outpost`)* | **Web bug / URL token** *(or **DNS token**)* | `pam_exec` on `sudo` & `su` (`optional`, detached) | Any `sudo` or `su` `open_session` on a headless server. Off by default on desktop (`sjr-fw13`) to avoid `nh os switch` noise. |
+| **Honeyfile read-watcher** *(all hosts)* | **Web bug / URL token** *(or **DNS token**)* | `auditd` + `canary-audit-rules` + `canary-watch` | Any non-benign process opening/reading a watched honeyfile on disk (immutable `/nix/store/*-restic-*/bin/restic`, `canary-deploy`, `systemd`, `auditctl` are ignored; per-file cooldown default 300s). |
+| **Backup AWS key env vars** *(all hosts)* | **AWS Keys** | Deployed to randomized `~/.config/environment.d/<nn>-<stem>.conf` (`0600`), sourced via generic `/etc/zshenv` | Attacker/stealer reads `env` or `/proc/*/environ` and tries the key against AWS (fires via Thinkst's decoy AWS account). Avoids bare `AWS_*` so legitimate `aws` CLI usage never self-triggers. |
+| **Word honeyfile (`.docx`)** | **Microsoft Word Document** | `canary-deploy.service` (real `0600` file, randomized past `mtime`) | Opened in Word/Office (remote template callback) **or** read locally (`auditd`). |
+| **Excel honeyfile (`.xlsx`)** | **Microsoft Excel Document** | `canary-deploy.service` (real `0600` file, randomized past `mtime`) | Opened in Excel/Office (external resource callback) **or** read locally (`auditd`). |
+| **PDF honeyfile (`.pdf`)** | **Acrobat Reader PDF Document** | `canary-deploy.service` (real `0600` file, randomized past `mtime`) | Opened in Acrobat/PDF reader (embedded DNS/HTTP callback) **or** read locally (`auditd`). |
+| **MCP honeyfile (`mcp.json`)** | **MCP Configuration** | `canary-deploy.service` (decoy project dir; refuses `~/.claude*`, `~/.gemini*`, `~/.hermes*`) | Attacker or rogue agent discovers and connects to the decoy MCP server **or** reads it locally (`auditd`). |
+| **Optional extras** | **AWS Keys** (`~/.aws/credentials`), **Kubeconfig** (`~/.kube/config`), **WireGuard VPN** (`.conf`), **MySQL Dump** (`.sql`), etc. | `canary-deploy.service` + `auditd` | Credential replay, VPN handshake, DB import, **or** local read (`auditd`). |
 
 > [!IMPORTANT]
 > Save every token's **manage/delete URL** in **1Password**, never on the
-> monitored host — otherwise an intruder could disable your alerts.
+> monitored host — otherwise an intruder could silence your alerts.
 
 *(Tip: for DNS tokens, enter `dns:<your-token-hostname>` when prompted by
-`canary-setup`, e.g. `dns:abc123.canarytokens.com`. Subdomains will carry
+`canary-setup`, e.g. `dns:abc123.canarytokens.com`. Subdomains carry
 `<detail>.<event>.<host>`.)*
 
 ---
 
-## Step 2 — Seed the host
+## Step 1 — Seed the host
 
 ```bash
 sudo canary-setup
 ```
 
-The wizard reads secrets without echo (nothing lands in shell history or argv),
-copies each downloaded decoy file into root-only `/etc/canary/payloads/`,
-writes `/etc/canary/hooks.env` and `/etc/canary/manifest.json` (`0600`), and
-starts `canary-deploy`, `canary-audit-rules`, and `canary-watch`. Once
-deployment succeeds, it automatically removes the original downloaded source
-files (e.g. from `~/Downloads`) and cleans up any replaced or cleared decoy
-paths — nothing is deleted if you cancel before deployment.
+The wizard:
+1. Reads secret URLs and keys without echo (nothing lands in shell history or argv).
+2. Suggests freshly randomized on-device env var names, `environment.d` filenames, target paths, and past `mtime`s (press Enter to accept or type your own).
+3. Copies each downloaded decoy file into root-only `/etc/canary/payloads/<rand>.<ext>`, writes `/etc/canary/hooks.env` and `/etc/canary/manifest.json` (`0600`), and restarts `canary-deploy`, `canary-audit-rules`, and `canary-watch`.
+4. **Cleans up automatically** once deployment succeeds: removes the original downloaded source files (e.g. from `~/Downloads`) and any replaced/cleared decoy paths. Nothing is deleted if you cancel mid-run.
 
-After `sudo canary-setup` completes, open a new shell and verify
-`env | grep BACKUP_AWS_` shows your decoy key.
+After `sudo canary-setup` completes, open a new shell and verify your chosen
+backup AWS env var names appear in `env` (without leaking the word `canary`).
 
 ---
 
-## Step 3 — Verify
+## Step 2 — Verify
 
 ```bash
-# Inspect deployed honeyfiles, auditctl watch count, and service states
-# (never prints secret URLs or keys)
+# Inspect deployed honeyfiles, env var names, auditctl watch count, and units
+# (never prints secret URLs or key values)
 sudo canary-status
 
 # Send one controlled test trigger for each active hook
@@ -109,8 +89,7 @@ sudo canary-test audit
 # On servers (sjr-outpost):
 sudo canary-test privesc
 
-# Optional: test the auditd read-watcher end-to-end by reading one honeyfile
-# (should log to `journalctl -u canary-watch` and fire AUDIT_TOKEN_URL)
+# Check read-watcher logs
 journalctl -u canary-watch -n 20
 ```
 
@@ -118,13 +97,11 @@ journalctl -u canary-watch -n 20
 
 ## Rotating or retiring tokens
 
-- **Replace a token or decoy:** Re-run `sudo canary-setup` (existing values
-  are preserved as defaults; enter `-` to clear a hook URL or `y` to replace a
-  honeyfile slot). No `nixos-rebuild` is required.
+- **Replace or move a decoy:** Re-run `sudo canary-setup` (existing values are
+  preserved as defaults; enter `-` to clear a hook URL/env var or `y` to replace
+  a honeyfile slot). Old target files and payloads are cleaned up automatically;
+  no `nixos-rebuild` is required.
 - **Disable a retired token:** Use its manage URL saved in 1Password.
-- **Remove a honeyfile completely:** Delete the deployed file, remove its
-  entry from `/etc/canary/manifest.json` + `/etc/canary/payloads/`, and run
-  `sudo systemctl restart canary-deploy canary-audit-rules`.
 
 ---
 
