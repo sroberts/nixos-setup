@@ -5588,6 +5588,12 @@ in
       - [ ] Test a restore once, while everything still works: recover a file to
             /tmp and diff it (see backup.md). A backup you've never restored
             from is a hypothesis, not a backup.
+      - [ ] Seed Canarytokens host defense (see canary.md): mint per-host tokens
+            at https://canarytokens.org/nest/ (Word, Excel, PDF, MCP, AWS key
+            for BACKUP_AWS_* env vars, plus HTTP/DNS tokens for SSH and audit
+            read alerts), save manage URLs in 1Password, then run
+            `sudo canary-setup` and verify with `sudo canary-status` and
+            `sudo canary-test ssh`.
       TODO
             fi
     '';
