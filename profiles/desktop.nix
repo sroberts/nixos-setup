@@ -56,8 +56,9 @@ in
   imports = [
     # niri-nix exposes `nixosModules.default` (niri-flake used
     # `nixosModules.niri`). The home-manager side is imported in
-    # home.nix alongside noctalia's.
+    # home.nix alongside noctalia's and umbriel's.
     inputs.niri.nixosModules.default
+    inputs.umbriel.nixosModules.default
     inputs.noctalia-greeter.nixosModules.default
 
     # ── SECURE BOOT ──
@@ -386,7 +387,7 @@ in
   };
 
   ############################################################
-  # niri + greetd (noctalia-greeter) login
+  # niri + umbriel + greetd (noctalia-greeter) login
   ############################################################
   programs.niri.enable = true;
   # Pin to niri-unstable: Quickshell-based shells (Noctalia and the ecosystem
@@ -409,6 +410,16 @@ in
   # cargo suite passes in the sandbox. (The home-manager side reuses this
   # exact package via osConfig for `niri validate`, so it stays in sync.)
   programs.niri.package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri-unstable;
+
+  # Side-by-side Wayland compositor from the Noctalia ecosystem. Its NixOS
+  # module registers `umbriel.desktop` in services.displayManager.sessionPackages
+  # (so noctalia-greeter lists both Niri and Umbriel in its session picker / F3),
+  # installs `umbriel.service` / `umbriel-session.target` (binding to
+  # graphical-session.target so Noctalia, swayidle, and voxtype start in both
+  # sessions), and wires `xdg-desktop-portal-umbriel` alongside niri's portals
+  # (dispatched per $XDG_CURRENT_DESKTOP, no conflict). Like niri-nix, it ships
+  # no polkit agent of its own, leaving Noctalia's native one uncontested.
+  programs.umbriel.enable = true;
 
   # noctalia-greeter on tty1 — a Quickshell-based login screen that mirrors
   # Noctalia Shell's palette/wallpaper (imperative sync via Settings → Shell →
