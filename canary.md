@@ -26,7 +26,25 @@ override any suggestion with your own naming style):
 - **Timestamps (`mtime`):** Assigns every deployed file and env drop-in a
   distinct random timestamp 35–420 days in the past.
 - **Auditd watch keys:** Assigns an opaque random key (`fs_<hex>`) per watched
-  file rather than predictable `canary_word` / `canary_pdf` labels.
+  file rather than predictable `canary_word` / `canary_pdf` labels, and watches
+  read, write, and attribute changes (`-p rwa`) to catch both exfiltration and
+  tampering/deletion.
+
+## Security Hardening
+
+- **No secrets on process command lines:** `canary-dispatch` reads token URLs
+  from root-only `/etc/canary/hooks.env` by hook name and feeds `curl --config -`
+  via stdin, so secret URLs and alert metadata never appear in `/proc/*/cmdline`
+  or `ps`.
+- **Symlink-safe deployment (`setpriv`):** `canary-deploy` verifies every path
+  component under `$HOME` is non-symlink, drops privileges to `sroberts:users`
+  before writing inside `$HOME` (feeding payload bytes over stdin from root),
+  skips rewriting unchanged files (preserving inodes), and stamps newly created
+  parent directories with the decoy's historical `mtime` (`0755`).
+- **Safe `environment.d` parsing:** `/etc/zshenv` parses `KEY=VALUE` lines in
+  pure zsh without `source` or `eval` and never mentions "canary".
+- **Sandboxed watcher:** `canary-watch.service` runs under `ProtectSystem=strict`,
+  `ProtectHome=true`, `NoNewPrivileges=true`, and an empty capability bounding set.
 
 ---
 
