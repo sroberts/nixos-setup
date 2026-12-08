@@ -39,6 +39,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # umbriel — Noctalia's own wlroots/SceneFX Wayland compositor, installed
+    # side-by-side with niri (pick either from noctalia-greeter's session
+    # menu / F3). Follows our nixpkgs for the same glibc/mesa lockstep reason
+    # as niri above — this forfeits noctalia.cachix.org and builds from source,
+    # keeping one nixpkgs in the closure.
+    umbriel = {
+      url = "github:noctalia-dev/umbriel";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     noctalia = {
       # Pinned to a stable v5 tag (the v5 line renamed the home-manager module
       # from programs.noctalia-shell to programs.noctalia, swapped the ipc

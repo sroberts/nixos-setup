@@ -56,7 +56,7 @@ install, and `power-profiles-daemon` (not TLP) on Ryzen 7040.
 | Channel mgmt | Flakes + home-manager | Reproducible; pins Noctalia / niri independently |
 | Hardware module | `nixos-hardware.nixosModules.framework-13-7040-amd` | Maintained quirks (lid wake, sensors, GPU) |
 | Power | `power-profiles-daemon` | Framework's official recommendation for Ryzen 7040; do NOT use TLP |
-| Compositor | niri via `niri-nix` (BANanaD3V), pinned to `niri-unstable` | Quickshell-based shells (Noctalia, etc.) track niri's latest |
+| Compositor | niri via `niri-nix` (BANanaD3V, `niri-unstable`) + Umbriel (`noctalia-dev/umbriel`), side-by-side | Pick either at login in `noctalia-greeter` (`F3`); both share Noctalia Shell and full helper-script/keybind parity |
 | Shell/UI | Noctalia v5 (Quickshell) via the `noctalia` flake + home-manager module | Faster updates than nixpkgs; run as a systemd user unit so `nixos-rebuild switch` restarts it cleanly instead of leaving a stale bar |
 | Greeter | `noctalia-greeter` on tty1 (its module sets up greetd) | Quickshell greeter that mirrors the shell's palette/wallpaper |
 | Disk (default) | LUKS-encrypted ext4 + swap-with-hibernate (via Calamares) | Encrypted root + hibernation-sized swap, no LVM |

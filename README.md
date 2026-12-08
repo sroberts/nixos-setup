@@ -4,19 +4,19 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 
 ### Hosts
 
-- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen 7040) laptop running niri + Noctalia (Quickshell) on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen 7040) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`) — Headless Raspberry Pi 4 server running [Outpost](https://github.com/sroberts/outpost) (`modules/outpost.nix`) for self-hosted services behind Tailscale + Outpost's login gateway. See `hosts/sjr-outpost/README.md`.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host or arch hardcoded). |
+| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, umbriel, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host or arch hardcoded). |
 | `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, Avahi `.local` resolution, `zsh`, the `sroberts` user, core CLI utilities. |
-| `profiles/desktop.nix` | Desktop/laptop stack: `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + noctalia-greeter, Docker, Ollama, GUI apps, USB restic backups, and full `home.nix`. |
+| `profiles/desktop.nix` | Desktop/laptop stack: `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + Umbriel + noctalia-greeter, Docker, Ollama, GUI apps, USB restic backups, and full `home.nix`. |
 | `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS publishing, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
 | `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
-| `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri input + binds, activation hooks. Imported by `profiles/desktop.nix`. |
+| `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri + Umbriel input/outputs/binds, dual-compositor helpers, activation hooks. Imported by `profiles/desktop.nix`. |
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
 | `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |
 | `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, host-specific services/swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |

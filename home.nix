@@ -512,46 +512,99 @@ let
       noctalia msg config-set idle.behavior.screen-off.timeout "$screen_off"
     '';
   };
-  # Screen colour picker, bound to Mod+Shift+C below (Omarchy ships the same
-  # idea on hyprpicker). No extra picker tool: niri has one built in —
-  # `niri msg pick-color` hands the pointer to the compositor, which samples
-  # the pixel under the next click. That works across every output and app
-  # with no layer-shell overlay of our own.
+  # Detect the active Wayland compositor: prints "umbriel", "niri", or "unknown".
+  # Both compositors run side-by-side (picked in noctalia-greeter), so every
+  # helper script below dispatches through this instead of hardcoding niri.
+  # XDG_CURRENT_DESKTOP wins because both overwrite it on startup (umbriel sets
+  # lowercase "umbriel" in src/server/server.cpp; match case-insensitively to
+  # cover capitalized DesktopNames too). Socket existence (-S) is the fallback
+  # when XDG_CURRENT_DESKTOP is absent, and checking -S avoids tripping on a
+  # stale socket env var left over from a previous session without rebooting.
+  compositorDetectFn = ''
+    active_compositor() {
+      case ":''${XDG_CURRENT_DESKTOP:-}:" in
+        *:umbriel:* | *:Umbriel:*) echo umbriel; return ;;
+        *:niri:* | *:Niri:*) echo niri; return ;;
+      esac
+      if [ -S "''${UMBRIEL_SOCKET:-}" ]; then
+        echo umbriel
+      elif [ -S "''${NIRI_SOCKET:-}" ]; then
+        echo niri
+      else
+        echo unknown
+      fi
+    }
+  '';
+
+  # POSIX-safe single-quoting of an argv vector into one shell command line.
+  # Unlike `niri msg action spawn -- argv...`, `umbriel msg spawn` joins its
+  # remaining words with spaces and hands the string to `/bin/sh -c`, so
+  # arguments carrying spaces or metacharacters must be shell-quoted.
+  shQuoteCmdFn = ''
+    sh_quote_cmd() {
+      local out="" arg q
+      for arg in "$@"; do
+        q="''${arg//\'/\'\\\'\'}"
+        out="''${out:+$out }'$q'"
+      done
+      printf '%s' "$out"
+    }
+  '';
+
+  # Screen colour picker, bound to Mod+Alt+C in both niri and Umbriel (Omarchy
+  # ships the same idea on hyprpicker).
   #
-  # `--json` is used rather than scraping the human output ("Picked color:
-  # rgb(…)" / "Hex: #…"), because the human text is not a stable interface.
-  # The JSON is `{"rgb":[r,g,b]}` with each channel a FLOAT in 0.0–1.0, or
-  # literally `null` when the pick is cancelled with Escape (niri-ipc's
-  # `PickedColor(Option<PickedColor>)`). The 0–255 conversion below mirrors
-  # niri's own client exactly — clamp to [0,1], ×255, round — so the hex we
-  # copy matches what `niri msg pick-color` would print.
+  # - On niri: uses niri's built-in `niri msg --json pick-color`, which hands
+  #   the pointer to the compositor with no overlay of its own. `--json` avoids
+  #   scraping human output; `{"rgb":[r,g,b]}` carries 0.0–1.0 floats, or
+  #   literally `null` on Escape cancel.
+  # - On Umbriel (no native pick-color IPC): falls back to hyprpicker (wlroots
+  #   wlr-screencopy + layer-shell), printing #rrggbb on stdout or exiting empty
+  #   on Escape/right-click cancel.
   #
-  # Cancel is a clean exit 0 with no notification and the clipboard left
-  # untouched: pressing Escape is a deliberate "never mind", not an error.
-  #
-  # niri comes from osConfig so the client speaks the same IPC version as the
-  # running compositor (a nixpkgs niri here could drift from niri-unstable).
+  # Both paths normalize to lowercase `#rrggbb`, copy to the clipboard, post
+  # the same notification, and exit 0 silently on cancel. Both compositor
+  # binaries come from osConfig so IPC clients stay in lockstep with the
+  # running compositor.
   pickColor = pkgs.writeShellApplication {
     name = "pick-color";
     runtimeInputs = [
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
+      pkgs.hyprpicker
       pkgs.jq
       pkgs.wl-clipboard
       pkgs.libnotify
+      pkgs.coreutils
     ];
     text = ''
-      json=$(niri msg --json pick-color)
+      ${compositorDetectFn}
 
-      if [ "$json" = "null" ]; then
-        exit 0
-      fi
+      case "$(active_compositor)" in
+        niri)
+          json=$(niri msg --json pick-color)
 
-      # One jq pass emits "r g b" as 0–255 integers.
-      read -r r g b < <(
-        jq -r '.rgb | map(if . < 0 then 0 elif . > 1 then 1 else . end * 255 | round) | @sh' <<<"$json"
-      )
+          if [ "$json" = "null" ]; then
+            exit 0
+          fi
 
-      hex=$(printf '#%02x%02x%02x' "$r" "$g" "$b")
+          # One jq pass emits "r g b" as 0–255 integers.
+          read -r r g b < <(
+            jq -r '.rgb | map(if . < 0 then 0 elif . > 1 then 1 else . end * 255 | round) | @sh' <<<"$json"
+          )
+
+          hex=$(printf '#%02x%02x%02x' "$r" "$g" "$b")
+          ;;
+        *)
+          picked=$(hyprpicker --no-fancy --format=hex 2>/dev/null || true)
+          [ -n "$picked" ] || exit 0
+          hex=$(printf '%s' "$picked" | tr '[:upper:]' '[:lower:]')
+          r=$((16#''${hex:1:2}))
+          g=$((16#''${hex:3:2}))
+          b=$((16#''${hex:5:2}))
+          ;;
+      esac
+
       rgb="rgb($r, $g, $b)"
 
       printf '%s' "$hex" | wl-copy
@@ -561,32 +614,36 @@ let
   };
 
   # launch-or-focus <app-id-regex> <command…> — the Omarchy-style "jump to
-  # the app if it's open, start it if it isn't" that niri has no native
-  # action for. Bound to Mod+Shift+<letter> in the niri binds below.
+  # the app if it's open, start it if it isn't" that neither niri nor Umbriel
+  # has a native action for. Bound to Mod+Shift+<letter> in both compositors.
   #
   # The regex is matched case-insensitively against each window's `.app_id`
-  # from `niri msg -j windows`. Case-insensitive and anchored by the caller
-  # because Electron apps report a different app_id depending on whether they
-  # run as native Wayland (lowercase desktop-file name, e.g. `slack`) or
-  # through XWayland (WM_CLASS, e.g. `Slack`); one pattern covers both.
+  # (`niri msg -j windows` or `umbriel windows --json`). Case-insensitive and
+  # anchored by the caller because Electron apps report a different app_id
+  # depending on whether they run as native Wayland (lowercase desktop-file
+  # name, e.g. `slack`) or through XWayland (WM_CLASS, e.g. `Slack`); one
+  # pattern covers both.
   #
   # Several matching windows cycle: if one of them is already focused, focus
   # the next match by window id (wrapping), so repeated presses walk through
-  # every Chromium window. If none is focused, jump to the most recently
-  # focused match (`focus_timestamp`) — that's the window you were last in,
-  # not an arbitrary one.
+  # every Chromium window. If none is focused, niri jumps to the most recently
+  # focused match (`focus_timestamp`) and Umbriel prefers a workspace-focused
+  # match (`.focused`) before falling back to the first match by id.
   #
-  # No match → `niri msg action spawn`, so niri itself launches the command
-  # with its own environment and the app is fully detached from this script
-  # (no orphaned shell, no inherited stdio).
+  # No match → spawn through the active compositor so the app inherits the
+  # session environment and scope (no orphaned shell, no inherited stdio).
   launchOrFocus = pkgs.writeShellApplication {
     name = "launch-or-focus";
-    # The niri that is actually running, so the IPC client and server match.
+    # The exact compositor packages installed by NixOS, so IPC stays in sync.
     runtimeInputs = [
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
       pkgs.jq
     ];
     text = ''
+      ${compositorDetectFn}
+      ${shQuoteCmdFn}
+
       if [ "$#" -lt 2 ]; then
         echo "usage: launch-or-focus <app-id-regex> <command> [args…]" >&2
         exit 2
@@ -594,26 +651,53 @@ let
       pattern="$1"
       shift
 
-      target="$(niri msg -j windows | jq -r --arg re "$pattern" '
-        [ .[] | select((.app_id // "") | test($re; "i")) ] as $m
-        | if ($m | length) == 0 then empty
-          else
-            ($m | sort_by(.id)) as $s
-            | ($s | map(.is_focused) | index(true)) as $i
-            | if $i == null then
-                $m
-                | max_by(.focus_timestamp // { secs: 0, nanos: 0 } | [.secs, .nanos])
-                | .id
+      case "$(active_compositor)" in
+        niri)
+          target="$(niri msg -j windows | jq -r --arg re "$pattern" '
+            [ .[] | select((.app_id // "") | test($re; "i")) ] as $m
+            | if ($m | length) == 0 then empty
               else
-                $s[($i + 1) % ($s | length)].id
+                ($m | sort_by(.id)) as $s
+                | ($s | map(.is_focused) | index(true)) as $i
+                | if $i == null then
+                    $m
+                    | max_by(.focus_timestamp // { secs: 0, nanos: 0 } | [.secs, .nanos])
+                    | .id
+                  else
+                    $s[($i + 1) % ($s | length)].id
+                  end
               end
-          end
-      ')"
+          ')"
 
-      if [ -n "$target" ]; then
-        exec niri msg action focus-window --id "$target"
-      fi
-      exec niri msg action spawn -- "$@"
+          if [ -n "$target" ]; then
+            exec niri msg action focus-window --id "$target"
+          fi
+          exec niri msg action spawn -- "$@"
+          ;;
+        umbriel)
+          target="$(umbriel windows --json | jq -r --arg re "$pattern" '
+            [ .[] | select((.app_id // "") | test($re; "i")) ] as $m
+            | if ($m | length) == 0 then empty
+              else
+                ($m | sort_by(.id)) as $s
+                | ($s | map(.active) | index(true)) as $i
+                | if $i == null then
+                    ($s | map(select(.focused)) | first // $s[0]).id
+                  else
+                    $s[($i + 1) % ($s | length)].id
+                  end
+              end
+          ')"
+
+          if [ -n "$target" ]; then
+            exec umbriel msg window-focus "$target"
+          fi
+          exec umbriel msg spawn "$(sh_quote_cmd "$@")"
+          ;;
+        *)
+          exec "$@"
+          ;;
+      esac
     '';
   };
 
@@ -623,37 +707,66 @@ let
   # when Chromium is already running, the second `chromium <url>` just hands
   # the URL to the running session ("Opening in existing browser session")
   # and exits. The tab lands in Chromium's last-active window, and that window
-  # never takes focus, because niri only moves focus for an xdg-activation
-  # token and neither the terminal nor the portal passes one through. In
-  # niri's scrolling layout that window is usually an off-screen column, so
-  # the click looks like it did nothing.
+  # never takes focus (neither compositor steals focus without an activation
+  # token, and neither the terminal nor the portal passes one through). In a
+  # scrolling layout that window is usually an off-screen column, so the click
+  # looks like it did nothing.
   #
   # So after the hand-off, focus the normal browser window (app-id
   # `chromium-browser`; --app web-app windows have their own app-ids and are
-  # never where Chromium puts a tab) with the newest `focus_timestamp`, which
-  # is the window Chromium just used. If no browser window exists, `chromium`
-  # opens a new one, and niri focuses new windows by itself.
+  # never where Chromium puts a tab). If no browser window exists, `chromium`
+  # opens a new one, and the compositor focuses new windows by itself.
   openLink = pkgs.writeShellApplication {
     name = "open-link";
     runtimeInputs = [
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
       pkgs.chromium # same derivation profiles/desktop.nix installs
       pkgs.jq
     ];
     text = ''
-      browsers() {
-        niri msg -j windows | jq '[ .[] | select(.app_id == "chromium-browser") ]'
-      }
+      ${compositorDetectFn}
 
-      if [ "$(browsers | jq length)" -eq 0 ]; then
-        exec chromium "$@"
-      fi
+      case "$(active_compositor)" in
+        niri)
+          browsers() {
+            niri msg -j windows | jq '[ .[] | select(.app_id == "chromium-browser") ]'
+          }
 
-      chromium "$@"
-      target=$(browsers | jq -r '
-        max_by(.focus_timestamp // { secs: 0, nanos: 0 } | [.secs, .nanos]) | .id
-      ')
-      exec niri msg action focus-window --id "$target"
+          if [ "$(browsers | jq length)" -eq 0 ]; then
+            exec chromium "$@"
+          fi
+
+          chromium "$@"
+          target=$(browsers | jq -r '
+            max_by(.focus_timestamp // { secs: 0, nanos: 0 } | [.secs, .nanos]) | .id
+          ')
+          exec niri msg action focus-window --id "$target"
+          ;;
+        umbriel)
+          browsers() {
+            umbriel windows --json | jq '[ .[] | select(.app_id == "chromium-browser") ]'
+          }
+
+          if [ "$(browsers | jq length)" -eq 0 ]; then
+            exec chromium "$@"
+          fi
+
+          chromium "$@"
+          target=$(browsers | jq -r '
+            (map(select(.active)) | first)
+            // (map(select(.focused)) | first)
+            // first
+            | .id // empty
+          ')
+          if [ -n "$target" ]; then
+            exec umbriel msg window-focus "$target"
+          fi
+          ;;
+        *)
+          exec chromium "$@"
+          ;;
+      esac
     '';
   };
 
@@ -679,13 +792,14 @@ let
   # why it is in and a rebuild entry is not.
   #
   # Every binary comes from runtimeInputs, all pinned to the same store paths
-  # the session runs (noctalia, niri, ghostty, power-profiles-daemon), so the
-  # menu never depends on niri's spawn PATH.
+  # the session runs (noctalia, niri, umbriel, ghostty, power-profiles-daemon),
+  # so the menu never depends on the compositor's spawn PATH.
   systemMenu = pkgs.writeShellApplication {
     name = "system-menu";
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
       config.programs.ghostty.package
       osConfig.services.power-profiles-daemon.package
       screensaver
@@ -693,6 +807,8 @@ let
       pkgs.util-linux # mountpoint
     ];
     text = ''
+      ${compositorDetectFn}
+
       notify() {
         noctalia msg notification-show "System" "$1" >/dev/null 2>&1 || true
       }
@@ -714,19 +830,20 @@ let
         [ "$answer" = "$1" ]
       }
 
+      comp=$(active_compositor)
       profile=$(powerprofilesctl get 2>/dev/null || echo unknown)
 
       choice=$(
         printf '%s\t%s\n' \
           "Lock" "Lock the session now" \
           "Screensaver" "Start the screensaver now (any key exits)" \
-          "Show keybinds" "niri hotkey overlay (also Mod+Shift+/)" \
+          "Show keybinds" "Compositor hotkey overlay (also Mod+Shift+/)" \
           "Power profile" "Currently: $profile" \
           "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
           "Run backup now" "restic to the USB drive (asks for admin auth)" \
           "Open nixos-setup" "Terminal in ~/nixos-setup" \
           "Suspend" "Suspend, hibernating after the usual delay" \
-          "Log out" "Quit niri" \
+          "Log out" "Quit $comp" \
           "Reboot" "Restart the machine" \
           "Power off" "Shut down the machine" |
           pick "System"
@@ -740,7 +857,10 @@ let
           exec screensaver
           ;;
         "Show keybinds")
-          exec niri msg action show-hotkey-overlay
+          case "$comp" in
+            umbriel) exec umbriel msg cheatsheet-toggle ;;
+            *) exec niri msg action show-hotkey-overlay ;;
+          esac
           ;;
         "Power profile")
           # Through Noctalia rather than powerprofilesctl so its bar widget
@@ -795,8 +915,11 @@ let
           exec systemctl suspend-then-hibernate
           ;;
         "Log out")
-          # niri shows its own "really exit?" dialog, so no confirm() here.
-          exec niri msg action quit
+          # Both compositors show their own "really exit?" dialog, so no confirm().
+          case "$comp" in
+            umbriel) exec umbriel msg session-quit ;;
+            *) exec niri msg action quit ;;
+          esac
           ;;
         "Reboot")
           confirm "Reboot" && exec systemctl reboot
@@ -964,13 +1087,29 @@ let
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
       pkgs.jq
       pkgs.coreutils
     ];
     text = ''
+      ${compositorDetectFn}
+
       app_id=${lib.escapeShellArg screensaverAppId}
-      mapfile -t windows < <(niri msg -j windows \
-        | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
+      comp=$(active_compositor)
+
+      case "$comp" in
+        niri)
+          mapfile -t windows < <(niri msg -j windows \
+            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
+          ;;
+        umbriel)
+          mapfile -t windows < <(umbriel windows --json \
+            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
+          ;;
+        *)
+          exit 0
+          ;;
+      esac
       [ "''${#windows[@]}" -gt 0 ] || exit 0
 
       locked() {
@@ -986,7 +1125,14 @@ let
         exit 1
       fi
 
-      for id in "''${windows[@]}"; do niri msg action close-window --id "$id" || true; done
+      case "$comp" in
+        niri)
+          for id in "''${windows[@]}"; do niri msg action close-window --id "$id" || true; done
+          ;;
+        umbriel)
+          for id in "''${windows[@]}"; do umbriel msg window-close "$id" || true; done
+          ;;
+      esac
     '';
   };
 
@@ -1949,11 +2095,15 @@ let
       pkgs.gnused
       pkgs.jq
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
     ];
     text = ''
+      ${compositorDetectFn}
+
       app_id=${lib.escapeShellArg screensaverAppId}
       dir=$1
       index=$2
+      comp=$(active_compositor)
 
       stop_tte() {
         if [ -n "''${tte_pid:-}" ]; then kill "$tte_pid" 2>/dev/null || true; fi
@@ -1972,12 +2122,25 @@ let
         fi
       }
 
+      is_screensaver_focused() {
+        case "$comp" in
+          niri)
+            niri msg -j focused-window | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
+            ;;
+          umbriel)
+            umbriel focused-window --json 2>/dev/null | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
+            ;;
+          *)
+            return 0
+            ;;
+        esac
+      }
+
       # One poll step: exit everything on a key, or on focus leaving the
       # screensaver windows once placement is done.
       tick() {
         if read -rsn1 -t 0.1; then quit_all; fi
-        if [ -e "$dir/ready" ] \
-          && ! niri msg -j focused-window | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null; then
+        if [ -e "$dir/ready" ] && ! is_screensaver_focused; then
           quit_all
         fi
       }
@@ -2108,20 +2271,37 @@ let
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
       pkgs.jq
       pkgs.coreutils
     ];
     text = ''
+      ${compositorDetectFn}
+      ${shQuoteCmdFn}
+
       app_id=${lib.escapeShellArg screensaverAppId}
       dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
+      comp=$(active_compositor)
 
       ids() {
-        niri msg -j windows | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
+        case "$comp" in
+          niri)
+            niri msg -j windows | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
+            ;;
+          umbriel)
+            umbriel windows --json | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
+            ;;
+        esac
       }
 
       if [ "''${1:-}" = "--stop" ]; then
         exec ${lib.getExe screensaverDismiss}
       fi
+
+      case "$comp" in
+        niri | umbriel) ;;
+        *) exit 0 ;;
+      esac
 
       # Under the lock screen nobody would see it, and it would still be
       # there after unlock.
@@ -2141,39 +2321,59 @@ let
       # point as 4/3 logical px, so a cell is ~0.8 pt wide and ~1.76 pt tall.
       # The windows still share the smallest grid, so a miss here only costs
       # a little margin, never alignment.
-      # Names and sizes come from ONE query, sorted by name: niri's outputs
-      # object has no stable key order between calls, so two separate
-      # queries could pair a name with the other output's font size.
+      # Names and sizes come from ONE query, sorted by name so indices stay
+      # paired across the spawn and placement loops.
       outputs=()
       sizes=()
-      while read -r name size; do
-        outputs+=("$name")
-        sizes+=("$size")
-      done < <(niri msg -j outputs \
-        | jq -r 'to_entries | sort_by(.key)[]
-            | select(.value.current_mode != null and .value.logical != null)
-            | "\(.key) \([(.value.logical.width / (0.8 * 64)), (.value.logical.height / (1.76 * 18))]
-                | [min, 12] | max | floor)"')
-      home=$(niri msg -j focused-output | jq -r '.name')
+      case "$comp" in
+        niri)
+          while read -r name size; do
+            outputs+=("$name")
+            sizes+=("$size")
+          done < <(niri msg -j outputs \
+            | jq -r 'to_entries | sort_by(.key)[]
+                | select(.value.current_mode != null and .value.logical != null)
+                | "\(.key) \([(.value.logical.width / (0.8 * 64)), (.value.logical.height / (1.76 * 18))]
+                    | [min, 12] | max | floor)"')
+          home=$(niri msg -j focused-output | jq -r '.name')
+          ;;
+        umbriel)
+          while read -r name size; do
+            outputs+=("$name")
+            sizes+=("$size")
+          done < <(umbriel outputs --json \
+            | jq -r 'sort_by(.name)[]
+                | select(.enabled and .logical_size.width > 0 and .logical_size.height > 0)
+                | "\(.name) \([(.logical_size.width / (0.8 * 64)), (.logical_size.height / (1.76 * 18))]
+                    | [min, 12] | max | floor)"')
+          home=$(umbriel outputs --json | jq -r 'first(.[] | select(.focused) | .name) // empty')
+          ;;
+      esac
 
-      # Spawn every window up front, through niri so they are its children,
-      # not ours. They all open on the focused output, however slowly ghostty
-      # starts; placement happens once they exist, so it never depends on
-      # start-up timing. Window i is sized for output i and titled
+      # Spawn every window up front, through the compositor so they are its
+      # children, not ours. They all open on the focused output, however slowly
+      # ghostty starts; placement happens once they exist, so it never depends
+      # on start-up timing. Window i is sized for output i and titled
       # "screensaver i" (a fixed --title, which the program can't change),
       # which is how placement finds it.
       for i in "''${!outputs[@]}"; do
-        niri msg action spawn -- ${lib.getExe config.programs.ghostty.package} \
-          --class="$app_id" \
-          --title="screensaver $i" \
-          --gtk-single-instance=false \
-          --background=#000000 \
-          --font-size="''${sizes[$i]}" \
-          --window-padding-x=0 --window-padding-y=0 \
-          --window-decoration=none \
-          --confirm-close-surface=false \
-          --mouse-hide-while-typing=true \
+        cmd=(
+          ${lib.getExe config.programs.ghostty.package}
+          --class="$app_id"
+          --title="screensaver $i"
+          --gtk-single-instance=false
+          --background=#000000
+          --font-size="''${sizes[$i]}"
+          --window-padding-x=0 --window-padding-y=0
+          --window-decoration=none
+          --confirm-close-surface=false
+          --mouse-hide-while-typing=true
           -e ${lib.getExe screensaverRun} "$dir" "$i"
+        )
+        case "$comp" in
+          niri) niri msg action spawn -- "''${cmd[@]}" ;;
+          umbriel) umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")" ;;
+        esac
       done
 
       # Up to 30 s for all of them to map.
@@ -2188,26 +2388,46 @@ let
       # its own output. A window that is already there gets a no-op move.
       placed=()
       home_id=
-      for i in "''${!outputs[@]}"; do
-        id=$(niri msg -j windows | jq -r --arg a "$app_id" --arg t "screensaver $i" \
-          'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
-        [ -n "$id" ] || continue
-        niri msg action move-window-to-monitor --id "$id" "''${outputs[$i]}"
-        placed+=("$id")
-        [ "''${outputs[$i]}" != "$home" ] || home_id=$id
-      done
-      # A window moved by --id lands as a new column beside that output's
-      # active one, and niri does not scroll the view to it: it sits off to
-      # the side, partly off-screen, with the desktop still showing. Focusing
-      # each one makes it its workspace's active column and scrolls it into
-      # view. Then leave focus on the home output's window, so dismissing
-      # lands you back where you were.
-      for id in "''${placed[@]}"; do niri msg action focus-window --id "$id"; done
-      if [ -n "$home_id" ]; then
-        niri msg action focus-window --id "$home_id"
-      else
-        niri msg action focus-monitor "$home"
-      fi
+      case "$comp" in
+        niri)
+          for i in "''${!outputs[@]}"; do
+            id=$(niri msg -j windows | jq -r --arg a "$app_id" --arg t "screensaver $i" \
+              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
+            [ -n "$id" ] || continue
+            niri msg action move-window-to-monitor --id "$id" "''${outputs[$i]}"
+            placed+=("$id")
+            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
+          done
+          # A window moved by --id lands as a new column beside that output's
+          # active one, and niri does not scroll the view to it: it sits off to
+          # the side, partly off-screen, with the desktop still showing. Focusing
+          # each one makes it its workspace's active column and scrolls it into
+          # view. Then leave focus on the home output's window, so dismissing
+          # lands you back where you were.
+          for id in "''${placed[@]}"; do niri msg action focus-window --id "$id"; done
+          if [ -n "$home_id" ]; then
+            niri msg action focus-window --id "$home_id"
+          else
+            niri msg action focus-monitor "$home"
+          fi
+          ;;
+        umbriel)
+          for i in "''${!outputs[@]}"; do
+            id=$(umbriel windows --json | jq -r --arg a "$app_id" --arg t "screensaver $i" \
+              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
+            [ -n "$id" ] || continue
+            ws_idx=$(umbriel workspaces --json | jq -r --arg o "''${outputs[$i]}" \
+              'first(.[] | select(.output == $o and .active) | .index) // 1')
+            umbriel msg window-focus "$id"
+            umbriel msg window-move-to-workspace --index "$ws_idx" --output "''${outputs[$i]}"
+            placed+=("$id")
+            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
+          done
+          if [ -n "$home_id" ]; then
+            umbriel msg window-focus "$home_id"
+          fi
+          ;;
+      esac
 
       echo "''${#windows[@]}" > "$dir/count"
     '';
@@ -2481,9 +2701,13 @@ let
       jq
       libnotify
       launchOrFocus
-      osConfig.programs.niri.package # `--new` spawns through niri
+      osConfig.programs.niri.package # `--new` spawns through the active compositor
+      osConfig.programs.umbriel.package
     ];
     text = ''
+      ${compositorDetectFn}
+      ${shQuoteCmdFn}
+
       fail() {
         echo "webapp-launch: $*" >&2
         notify-send --app-name=webapp-launch "Web app failed to open" "$*" || true
@@ -2514,7 +2738,11 @@ let
 
       cmd=(chromium --profile-directory=Default --app="$url")
       if [ "$new" -eq 1 ]; then
-        exec niri msg action spawn -- "''${cmd[@]}"
+        case "$(active_compositor)" in
+          niri) exec niri msg action spawn -- "''${cmd[@]}" ;;
+          umbriel) exec umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")" ;;
+          *) exec "''${cmd[@]}" ;;
+        esac
       fi
 
       # chrome-<host>_<path>-Default: drop the scheme, query and fragment,
@@ -2917,6 +3145,9 @@ in
     # its home-manager side in implicitly; niri-nix keeps them separate, so it
     # is imported explicitly here.
     inputs.niri.homeModules.default
+    # Umbriel's home-manager module (`programs.umbriel.*`), installed
+    # side-by-side with niri.
+    inputs.umbriel.homeModules.default
     # Prebuilt nix-index database + comma; configured under "Shell +
     # integrations" below (programs.nix-index / programs.nix-index-database).
     inputs.nix-index-database.homeModules.default
@@ -3061,6 +3292,12 @@ in
           # recording, spinner while transcribing. Left-click toggles a
           # recording, right-click stops one; Right Ctrl still works as before.
           "voxtype"
+          # Umbriel layout/submap indicator from the official
+          # noctalia/umbriel-companion plugin: displays the focused workspace
+          # layout (scroll to cycle scrolling/dwindle/master/stacking, click
+          # for the companion panel). Automatically hides itself on niri so
+          # it takes zero bar space outside Umbriel.
+          "umbriel_companion"
           "media"
           "tray"
           "notifications"
@@ -3077,6 +3314,12 @@ in
       # Plugin widgets are referenced by "<author>/<plugin>:<entry>".
       widget.screen_recorder.type = "noctalia/screen_recorder:recorder";
       widget.voxtype.type = "gabedunn/voxtype:status";
+      widget.umbriel_companion = {
+        type = "noctalia/umbriel-companion:bar";
+        display_mode = "layout";
+        show_layout_name = true;
+        scroll_cycles_layout = true;
+      };
 
       # Battery: glyph only, no percentage label. display_mode stays at the
       # default "glyph" (vs "graphic", the filled battery shape); show_label
@@ -3161,9 +3404,17 @@ in
             #              apply.sh's has-include grep short-circuits and only
             #              noctalia.kdl gets written (as a regular file, not
             #              through HM). (issue #62)
+            #   umbriel  — same read-only HM symlink pattern: `include.optional
+            #              .files = [ "noctalia.toml" ]` is declared in
+            #              programs.umbriel.settings below, so apply.sh's
+            #              rewritten buffer matches config.toml byte-for-byte
+            #              and `cmp -s` short-circuits without touching the
+            #              symlink; only ~/.config/umbriel/noctalia.toml is
+            #              written.
             "btop"
             "ghostty"
             "niri"
+            "umbriel"
           ];
           # Community templates are fetched from api.noctalia.dev/templates at
           # runtime and cached under
@@ -3266,6 +3517,7 @@ in
       # unit's PATH via /etc/profiles/per-user.
       plugins.enabled = [
         "noctalia/screen_recorder"
+        "noctalia/umbriel-companion"
         "gabedunn/voxtype"
       ];
 
@@ -3952,6 +4204,686 @@ in
       };
     };
   };
+
+  # Umbriel config — side-by-side compositor from the Noctalia ecosystem
+  # (picked in noctalia-greeter via the session menu / F3). Mirrors the niri
+  # setup above (outputs, touchpad, lid-close lock, screensaver rule, and the
+  # full keybind muscle-memory map) while keeping Umbriel's own defaults for
+  # scrolling layout, Noctalia layer blur, and portal helper floating rules.
+  #
+  # Unlike niri-nix, Umbriel's HM module does not run build-time validation
+  # (upstream removed `validateConfig`); check changes with
+  # `umbriel config validate` after building.
+  programs.umbriel = {
+    enable = true;
+    # Same store path the NixOS module installs, so CLI and compositor stay in
+    # lockstep (matching wayland.windowManager.niri.package above).
+    package = osConfig.programs.umbriel.package;
+
+    settings = {
+      # Include Umbriel's bundled GLSL effects (`include.files`) alongside the
+      # optional ~/.config/umbriel/noctalia.toml written by Noctalia's builtin
+      # `umbriel` template. Keeping `include.optional.files` as this exact
+      # single-entry array lets Noctalia's apply.sh `cmp -s` short-circuit
+      # without touching the read-only HM store symlink (apply.sh leaves
+      # user-owned entries in `[include].files` untouched).
+      include = {
+        files = [
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/border/pulse/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
+        ];
+        optional.files = [ "noctalia.toml" ];
+      };
+
+      # Noctalia runs as a systemd user unit bound to graphical-session.target
+      # (which umbriel.service brings up once ready), so `general.autostart` is
+      # deliberately omitted — no duplicate bars on rebuild.
+      # `show_cheatsheet = false` matches niri's `hotkey-overlay.skip-at-startup`;
+      # the cheatsheet is still one key away on Mod+Shift+Slash and the system menu.
+      general.show_cheatsheet = false;
+
+      # Lock on lid close on AC (same rationale as niri's switch-events.lid-close:
+      # HandleLidSwitchExternalPower = "ignore" so swayidle's before-sleep never
+      # fires when plugged in). Absolute store path so the hook does not depend
+      # on PATH. Note: unlike niri (edge-triggered), Umbriel also runs the
+      # matching lid event once at startup if the lid is already closed.
+      events.lid_close = "${config.programs.noctalia.package}/bin/noctalia msg session lock";
+
+      input.touchpad = {
+        tap = true;
+        natural_scroll = true;
+        disable_while_typing = true;
+      };
+
+      # Monitor layout matching niri above (make + model + serial, matching
+      # `umbriel outputs` Config name). Unlike niri, Umbriel defaults `scale`
+      # to 1.0 instead of guessing from DPI, so the Framework 13 2.8K panel
+      # (2880x1920) sets `scale = 2.0` explicitly to land on the same 1440x960
+      # logical size and bottom-aligned y = 480 offset next to the Dell.
+      #
+      # Per-output layouts lean into Umbriel's multi-layout support: the wide
+      # 32" Dell stays on scrolling ribbons, while the compact 13.5" Framework
+      # panel defaults to dwindle tiling so windows fill the screen cleanly
+      # without horizontal scrolling (any workspace can still flip on the fly
+      # with Mod+Alt+T, the `manage` submap, or the Noctalia companion widget).
+      output = {
+        "Dell Inc. DELL P3221D C57ZQ83" = {
+          position = [
+            0
+            0
+          ];
+          layout.mode = "scrolling";
+        };
+        "BOE NE135A1M-NY1 Unknown" = {
+          scale = 2.0;
+          position = [
+            2560
+            480
+          ];
+          layout.mode = "dwindle";
+        };
+      };
+
+      layout = {
+        extent_presets = [
+          0.333
+          0.5
+          0.667
+        ];
+        scrolling = {
+          default_extent_fraction = 0.5;
+          center_on_overview_select = true;
+        };
+        dwindle.preserve_split = true;
+        master.default_width_fraction = 0.55;
+      };
+
+      # SceneFX visual polish: crisp double borders, deeper multi-pass blur,
+      # soft drop shadows, and translucent window drag feedback. Palette colors
+      # come from Noctalia's generated ~/.config/umbriel/noctalia.toml.
+      appearance = {
+        prefer_no_csd = true;
+        corner_radius = 10;
+        border_width = 2;
+        outer_border_width = 1;
+        drag_opacity = 0.85;
+        blur = {
+          enabled = true;
+          radius = 6;
+          passes = 3;
+          noise = 0.02;
+          brightness = 0.9;
+          contrast = 0.95;
+          saturation = 1.15;
+        };
+        shadow = {
+          enabled = true;
+          softness = 16;
+          offset_x = 0;
+          offset_y = 4;
+        };
+      };
+
+      # Bundled GLSL effects (included above):
+      #   - border = "pulse": subtle palette-aware pulse on the focused window
+      #     border (toggle on/off anytime with Mod+Alt+B).
+      #   - screen_cast = "vignette": local-only vignette framing the shared
+      #     output during portal screen shares (in_capture defaults to false).
+      effects = {
+        border = "pulse";
+        screen_cast = "vignette";
+      };
+
+      animation = {
+        dialogs.dim = 0.3;
+        dim_unfocused.dim = 0.08;
+        scratchpad = {
+          blur = true;
+          dim = 0.25;
+        };
+        workspaces = {
+          style = "reveal";
+          effect = "workspace_wipe";
+          duration_ms = 260;
+          curve = "easeout";
+        };
+      };
+
+      # Top-left hot corner opens the workspace overview after a brief dwell.
+      hot_corners.top_left = {
+        enabled = true;
+        delay_ms = 350;
+        action = "overview-open";
+      };
+
+      # Scratchpads: `stash` for tucking arbitrary windows away (Mod+Grave),
+      # plus `term` for a persistent drop-down Ghostty shell (Mod+Shift+Return).
+      # Declaring any [[scratchpad]] turns off Umbriel's implicit unnamed
+      # scratchpad (and reserves the name `default`), so `stash` is declared
+      # explicitly and named in the binds below.
+      scratchpad = [
+        {
+          name = "stash";
+          proportional_size = true;
+        }
+        {
+          name = "term";
+          spawn_when_empty = "${lib.getExe config.programs.ghostty.package} --class=dev.sjr.scratchpad-term";
+          hide_when_empty = true;
+          proportional_size = true;
+          modal = false;
+        }
+      ];
+
+      # Window rules combine in order. Includes Umbriel's stock Noctalia/portal
+      # floating rules, Umbriel-only Ghostty translucency+blur (leaving niri's
+      # Ghostty untouched), the drop-down terminal scratchpad, 1Password
+      # capture-blocking, and the fullscreen screensaver rule matching niri.
+      window_rule = [
+        { blur = true; }
+        {
+          match.app_id = "^(com\\.mitchellh\\.ghostty|dev\\.sjr\\.scratchpad-term)$";
+          opacity = 0.92;
+          blur = true;
+        }
+        {
+          match.app_id = "^dev\\.sjr\\.scratchpad-term$";
+          default_scratchpad = "term";
+          default_floating_size = {
+            width = 0.72;
+            height = 0.65;
+          };
+        }
+        {
+          match.app_id = "^1password$";
+          block_capture = true;
+        }
+        {
+          match.app_id = "^dev\\.sjr\\.screensaver$";
+          default_fullscreen = true;
+          default_focused = true;
+          opacity = 1.0;
+        }
+        {
+          match.app_id = "^dev\\.noctalia\\.Noctalia$";
+          default_floating = true;
+          default_floating_size_px = {
+            width = 1020;
+            height = 900;
+          };
+        }
+        {
+          match.app_id = "^dev\\.noctalia\\.UmbrielSharePicker$";
+          default_floating = true;
+          default_floating_size_px = {
+            width = 800;
+            height = 600;
+          };
+        }
+        {
+          match.app_id = "^dev\\.noctalia\\.UmbrielShortcuts$";
+          default_floating = true;
+          default_floating_size_px = {
+            width = 940;
+            height = 640;
+          };
+        }
+        {
+          match.title = "^(Picture-in-Picture|Picture in picture)$";
+          default_floating = true;
+          default_maximize = false;
+          default_position = {
+            x = 20;
+            y = 20;
+            anchor = "bottom_right";
+          };
+        }
+      ];
+
+      # Noctalia shell layer blur (from upstream examples/config.toml), plus
+      # hiding notifications from screenshots and portal screen shares.
+      layer_rule = [
+        {
+          match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$";
+          blur = true;
+          blur_ignore_alpha = 0.4;
+          blur_popups = true;
+        }
+        {
+          match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
+          blur_optimized = false;
+        }
+        {
+          match.namespace = "^noctalia-notification$";
+          block_capture = true;
+        }
+      ];
+
+      # Defining [keybinds] replaces Umbriel's built-in bind set, so every
+      # active bind is declared here — mirroring niri's binds 1:1, plus
+      # Umbriel-native extras: workspace overview (Mod+O) & live window spread
+      # (Mod+Alt+O), scratchpads (Mod+Grave / Mod+Shift+Return), per-workspace
+      # layout toggle (Mod+Alt+T), border effect toggle (Mod+Alt+B), the modal
+      # `manage` submap (Mod+M), and shortcuts-inhibit escape (Mod+Shift+Escape).
+      keybinds = {
+        # Help + menus + spawn
+        "Mod+Shift+Slash" = {
+          action = "cheatsheet-toggle";
+          repeat = false;
+        };
+        "Mod+Alt+Space" = {
+          action = "spawn ${systemMenu}/bin/system-menu";
+          repeat = false;
+        };
+        "Mod+T" = {
+          action = "spawn ghostty";
+          repeat = false;
+        };
+        "Mod+Return" = {
+          action = "spawn ghostty";
+          repeat = false;
+        };
+        "Mod+Space" = {
+          action = "spawn noctalia msg panel-toggle launcher";
+          repeat = false;
+        };
+        "Mod+D" = {
+          action = "spawn noctalia msg panel-toggle launcher";
+          repeat = false;
+        };
+        "Mod+Ctrl+E" = {
+          action = "spawn noctalia msg panel-toggle launcher '/emo '";
+          repeat = false;
+        };
+
+        # Launch-or-focus app binds (same scripts and regexes as niri)
+        "Mod+Shift+B" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^chromium(-browser)?$' chromium";
+          repeat = false;
+        };
+        "Mod+Shift+O" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^(md\\.obsidian\\.)?obsidian$' obsidian";
+          repeat = false;
+        };
+        "Mod+Shift+S" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^slack$' slack";
+          repeat = false;
+        };
+        "Mod+Shift+G" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^signal(-desktop)?$' signal-desktop";
+          repeat = false;
+        };
+        "Mod+Shift+M" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^spotify$' spotify";
+          repeat = false;
+        };
+        "Mod+Shift+N" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^org\\.gnome\\.nautilus$' nautilus --new-window";
+          repeat = false;
+        };
+        "Mod+Shift+A" = {
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^(hermes|com\\.nousresearch\\.hermes)$' hermes-desktop";
+          repeat = false;
+        };
+
+        # Web apps
+        "Mod+Shift+C" = {
+          action = "spawn ${lib.getExe webappLaunch} 'https://claude.ai/'";
+          repeat = false;
+        };
+        "Mod+Alt+W" = {
+          action = "spawn ${lib.getExe webappMenu}";
+          repeat = false;
+        };
+
+        # Window close
+        "Mod+Q" = {
+          action = "window-close";
+          repeat = false;
+        };
+
+        # Column focus (arrows + vim keys)
+        "Mod+Left" = "window-focus-left";
+        "Mod+Right" = "window-focus-right";
+        "Mod+H" = "window-focus-left";
+        "Mod+L" = "window-focus-right";
+
+        # Window focus within column (arrows) + vim J/K workspace switching
+        "Mod+Down" = "window-focus-down";
+        "Mod+Up" = "window-focus-up";
+        "Mod+J" = "workspace-next";
+        "Mod+K" = "workspace-previous";
+
+        # Column / window move (Ctrl = move)
+        "Mod+Ctrl+Left" = "column-move-left";
+        "Mod+Ctrl+Right" = "column-move-right";
+        "Mod+Ctrl+H" = "column-move-left";
+        "Mod+Ctrl+L" = "column-move-right";
+        "Mod+Ctrl+Down" = "window-move-down";
+        "Mod+Ctrl+Up" = "window-move-up";
+        "Mod+Ctrl+J" = "column-move-to-workspace-next";
+        "Mod+Ctrl+K" = "column-move-to-workspace-previous";
+
+        # First / last column
+        "Mod+Home" = "column-focus-first";
+        "Mod+End" = "column-focus-last";
+        "Mod+Ctrl+Home" = "column-move-to-first";
+        "Mod+Ctrl+End" = "column-move-to-last";
+
+        # Monitor focus (Shift = monitor)
+        "Mod+Shift+Left" = "output-focus-left";
+        "Mod+Shift+Right" = "output-focus-right";
+        "Mod+Shift+Down" = "output-focus-down";
+        "Mod+Shift+Up" = "output-focus-up";
+        "Mod+Shift+H" = "output-focus-left";
+        "Mod+Shift+L" = "output-focus-right";
+        "Mod+Shift+J" = "output-focus-down";
+        "Mod+Shift+K" = "output-focus-up";
+
+        # Move column to monitor (Shift+Ctrl)
+        "Mod+Shift+Ctrl+Left" = "column-move-to-output-left";
+        "Mod+Shift+Ctrl+Right" = "column-move-to-output-right";
+        "Mod+Shift+Ctrl+Down" = "column-move-to-output-down";
+        "Mod+Shift+Ctrl+Up" = "column-move-to-output-up";
+        "Mod+Shift+Ctrl+H" = "column-move-to-output-left";
+        "Mod+Shift+Ctrl+L" = "column-move-to-output-right";
+        "Mod+Shift+Ctrl+J" = "column-move-to-output-down";
+        "Mod+Shift+Ctrl+K" = "column-move-to-output-up";
+
+        # Workspace focus / move (Page keys + U/I)
+        "Mod+Page_Down" = "workspace-next";
+        "Mod+Page_Up" = "workspace-previous";
+        "Mod+U" = "workspace-next";
+        "Mod+I" = "workspace-previous";
+        "Mod+Ctrl+Page_Down" = "column-move-to-workspace-next";
+        "Mod+Ctrl+Page_Up" = "column-move-to-workspace-previous";
+        "Mod+Ctrl+U" = "column-move-to-workspace-next";
+        "Mod+Ctrl+I" = "column-move-to-workspace-previous";
+        "Mod+Shift+Page_Down" = "workspace-move-down";
+        "Mod+Shift+Page_Up" = "workspace-move-up";
+        "Mod+Shift+U" = "workspace-move-down";
+        "Mod+Shift+I" = "workspace-move-up";
+
+        # Scroll wheel = workspaces / columns
+        "Mod+WheelDown" = {
+          action = "workspace-next";
+          cooldown_ms = 150;
+        };
+        "Mod+WheelUp" = {
+          action = "workspace-previous";
+          cooldown_ms = 150;
+        };
+        "Mod+Ctrl+WheelDown" = {
+          action = "column-move-to-workspace-next";
+          cooldown_ms = 150;
+        };
+        "Mod+Ctrl+WheelUp" = {
+          action = "column-move-to-workspace-previous";
+          cooldown_ms = 150;
+        };
+        "Mod+WheelRight" = "window-focus-right";
+        "Mod+WheelLeft" = "window-focus-left";
+        "Mod+Ctrl+WheelRight" = "column-move-right";
+        "Mod+Ctrl+WheelLeft" = "column-move-left";
+        "Mod+Shift+WheelDown" = "window-focus-right";
+        "Mod+Shift+WheelUp" = "window-focus-left";
+        "Mod+Ctrl+Shift+WheelDown" = "column-move-right";
+        "Mod+Ctrl+Shift+WheelUp" = "column-move-left";
+
+        # Numeric workspace switch + move (per-output dynamic slots)
+        "Mod+1" = "workspace-switch --index 1";
+        "Mod+2" = "workspace-switch --index 2";
+        "Mod+3" = "workspace-switch --index 3";
+        "Mod+4" = "workspace-switch --index 4";
+        "Mod+5" = "workspace-switch --index 5";
+        "Mod+6" = "workspace-switch --index 6";
+        "Mod+7" = "workspace-switch --index 7";
+        "Mod+8" = "workspace-switch --index 8";
+        "Mod+9" = "workspace-switch --index 9";
+        "Mod+Shift+1" = "column-move-to-workspace --index 1";
+        "Mod+Shift+2" = "column-move-to-workspace --index 2";
+        "Mod+Shift+3" = "column-move-to-workspace --index 3";
+        "Mod+Shift+4" = "column-move-to-workspace --index 4";
+        "Mod+Shift+5" = "column-move-to-workspace --index 5";
+        "Mod+Shift+6" = "column-move-to-workspace --index 6";
+        "Mod+Shift+7" = "column-move-to-workspace --index 7";
+        "Mod+Shift+8" = "column-move-to-workspace --index 8";
+        "Mod+Shift+9" = "column-move-to-workspace --index 9";
+
+        # Previous workspace toggle + Umbriel overviews (workspace + live spread)
+        "Mod+Tab" = "workspace-focus-last";
+        "Mod+O" = {
+          action = "overview-toggle";
+          repeat = false;
+        };
+        "Mod+Alt+O" = {
+          action = "overview-toggle spread";
+          repeat = false;
+        };
+
+        # Scratchpads: Mod+Grave manages the `stash` scratchpad for tucking
+        # any window away; Mod+Shift+Return summons the dedicated drop-down
+        # Ghostty scratchpad (`term`).
+        "Mod+Grave" = {
+          action = "scratchpad-toggle stash";
+          repeat = false;
+        };
+        "Mod+Shift+Grave" = {
+          action = "window-move-to-scratchpad stash";
+          repeat = false;
+        };
+        "Mod+Ctrl+Grave" = {
+          action = "window-restore-from-scratchpad stash";
+          repeat = false;
+        };
+        "Mod+Alt+Grave" = "scratchpad-focus-next stash";
+        "Mod+Shift+Return" = {
+          action = "scratchpad-toggle term";
+          repeat = false;
+        };
+
+        # Consume / expel
+        "Mod+BracketLeft" = "window-consume-or-expel-left";
+        "Mod+BracketRight" = "window-consume-or-expel-right";
+        "Mod+Period" = "window-consume-or-expel-right";
+
+        # Sizing
+        "Mod+R" = "window-cycle-primary-extent";
+        "Mod+Shift+R" = "window-cycle-secondary-extent";
+        "Mod+Ctrl+R" = "window-set-secondary-extent 0.5";
+        "Mod+F" = {
+          action = "window-toggle-maximize";
+          repeat = false;
+        };
+        "Mod+Shift+F" = {
+          action = "window-toggle-fullscreen";
+          repeat = false;
+        };
+        "Mod+Ctrl+F" = {
+          action = "window-toggle-maximize-to-edges";
+          repeat = false;
+        };
+        "Mod+C" = "column-center";
+        "Mod+Minus" = "window-modify-primary-extent -0.1";
+        "Mod+Equal" = "window-modify-primary-extent +0.1";
+        "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
+        "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
+
+        # Floating + tabbed display + per-workspace layout cycling
+        "Mod+V" = {
+          action = "window-toggle-floating";
+          repeat = false;
+        };
+        "Mod+Shift+V" = {
+          action = "window-focus-switch-floating";
+          repeat = false;
+        };
+        "Mod+W" = {
+          action = "column-toggle-tabbed";
+          repeat = false;
+        };
+        "Mod+Alt+T" = {
+          action = "workspace-set-layout toggle";
+          repeat = false;
+        };
+        "Mod+Alt+B" = {
+          action = "effect-border-toggle";
+          repeat = false;
+        };
+
+        # Modal `manage` submap (Mod+M): quick resize, cross-monitor moves, and
+        # direct layout/split control without 4-key chords. Exits on Escape,
+        # Return, Mod+M, or after one-shot layout picks.
+        "Mod+M" = {
+          action = "submap manage";
+          repeat = false;
+        };
+        "submap[manage],Escape" = "submap reset";
+        "submap[manage],Return" = "submap reset";
+        "submap[manage],Mod+M" = "submap reset";
+        "submap[manage],H" = "window-modify-primary-extent -0.05";
+        "submap[manage],L" = "window-modify-primary-extent +0.05";
+        "submap[manage],K" = "window-modify-secondary-extent -0.05";
+        "submap[manage],J" = "window-modify-secondary-extent +0.05";
+        "submap[manage],Left" = "window-modify-primary-extent -0.05";
+        "submap[manage],Right" = "window-modify-primary-extent +0.05";
+        "submap[manage],Up" = "window-modify-secondary-extent -0.05";
+        "submap[manage],Down" = "window-modify-secondary-extent +0.05";
+        "submap[manage],Shift+H" = "column-move-to-output-left";
+        "submap[manage],Shift+L" = "column-move-to-output-right";
+        "submap[manage],Shift+K" = "column-move-to-output-up";
+        "submap[manage],Shift+J" = "column-move-to-output-down";
+        "submap[manage],1" = {
+          action = "workspace-set-layout scrolling";
+          submap = "reset";
+        };
+        "submap[manage],2" = {
+          action = "workspace-set-layout dwindle";
+          submap = "reset";
+        };
+        "submap[manage],3" = {
+          action = "workspace-set-layout master";
+          submap = "reset";
+        };
+        "submap[manage],4" = {
+          action = "workspace-set-layout stacking";
+          submap = "reset";
+        };
+        "submap[manage],S" = "layout-toggle-split";
+        "submap[manage],BracketLeft" = "layout-master-count-decrease";
+        "submap[manage],BracketRight" = "layout-master-count-increase";
+        "submap[manage],C" = {
+          action = "column-center";
+          submap = "reset";
+        };
+        "submap[manage],P" = {
+          action = "window-toggle-pinned";
+          submap = "reset";
+        };
+
+        # Screenshots — routed through Noctalia (Umbriel has no built-in
+        # screenshot action; shell.screenshot already targets ~/Pictures/Screenshots)
+        "Print" = {
+          action = "spawn noctalia msg screenshot-region";
+          repeat = false;
+        };
+        "Ctrl+Print" = {
+          action = "spawn noctalia msg screenshot-fullscreen";
+          repeat = false;
+        };
+        "Alt+Print" = {
+          action = "spawn noctalia msg screenshot-window";
+          repeat = false;
+        };
+        "Mod+Alt+S" = {
+          action = "spawn noctalia msg screenshot-region";
+          repeat = false;
+        };
+
+        # Screen recording (Noctalia's screen_recorder plugin)
+        "Mod+Alt+R" = {
+          action = "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle focused";
+          repeat = false;
+        };
+        "Mod+Alt+Shift+R" = {
+          action = "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle region";
+          repeat = false;
+        };
+
+        # Colour picker (hyprpicker on Umbriel, niri native on niri)
+        "Mod+Alt+C" = {
+          action = "spawn ${pickColor}/bin/pick-color";
+          repeat = false;
+        };
+
+        # Session + lock + keep-awake
+        "Mod+Shift+E" = {
+          action = "session-quit";
+          repeat = false;
+        };
+        "Mod+Shift+P" = {
+          action = "dpms-off";
+          repeat = false;
+        };
+        "Mod+Shift+Escape" = {
+          action = "shortcuts-inhibit-toggle";
+          allow_when_inhibited = true;
+          repeat = false;
+        };
+        "Super+Alt+L" = {
+          action = "spawn noctalia msg session lock";
+          repeat = false;
+        };
+        "Mod+Alt+I" = {
+          action = "spawn ${keepawake}/bin/keepawake --toggle";
+          repeat = false;
+        };
+
+        # Media + brightness keys (allowed while locked, same utilities as niri)
+        "XF86AudioRaiseVolume" = {
+          action = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+";
+          allow_when_locked = true;
+        };
+        "XF86AudioLowerVolume" = {
+          action = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+          allow_when_locked = true;
+        };
+        "XF86AudioMute" = {
+          action = "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          allow_when_locked = true;
+          repeat = false;
+        };
+        "XF86AudioMicMute" = {
+          action = "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+          allow_when_locked = true;
+          repeat = false;
+        };
+        "XF86AudioPlay" = {
+          action = "spawn playerctl play-pause";
+          allow_when_locked = true;
+          repeat = false;
+        };
+        "XF86AudioNext" = {
+          action = "spawn playerctl next";
+          allow_when_locked = true;
+        };
+        "XF86AudioPrev" = {
+          action = "spawn playerctl previous";
+          allow_when_locked = true;
+        };
+        "XF86MonBrightnessUp" = {
+          action = "spawn brightnessctl s 5%+";
+          allow_when_locked = true;
+        };
+        "XF86MonBrightnessDown" = {
+          action = "spawn brightnessctl s 5%-";
+          allow_when_locked = true;
+        };
+      };
+    };
+  };
+  xdg.configFile."umbriel/config.toml".force = true;
 
   # The idle escalation is driven entirely by Noctalia's own idle manager,
   # configured declaratively via programs.noctalia.settings.idle.behavior above:
