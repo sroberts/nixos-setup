@@ -49,6 +49,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # luciole — Noctalia's native Wayland file manager (replaces Nautilus).
+    # Follows our nixpkgs to keep one nixpkgs in the closure (builds from
+    # source rather than noctalia.cachix.org, same trade-off as niri/umbriel).
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     noctalia = {
       # Pinned to a stable v5 tag (the v5 line renamed the home-manager module
       # from programs.noctalia-shell to programs.noctalia, swapped the ipc
