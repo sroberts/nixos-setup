@@ -637,7 +637,7 @@
           repeat = false;
         };
         "Mod+Alt+I" = {
-          action = "spawn ${config.my.scripts.keepawake}/bin/config.my.scripts.keepawake --toggle";
+          action = "spawn ${config.my.scripts.keepawake}/bin/keepawake --toggle";
           repeat = false;
         };
 

@@ -488,14 +488,14 @@
       };
 
       # Keep-awake toggle (Omarchy-style idle toggle, but sleep-only): holds a
-      # logind sleep + lid-switch block in a transient config.my.scripts.keepawake.service until
+      # logind sleep + lid-switch block in a transient keepawake.service until
       # pressed again. The 10-min lock and 11-min screen-off still fire — see
-      # the config.my.scripts.keepawake script in the let block for why this is not Noctalia's
+      # the keepawake script in home/scripts.nix for why this is not Noctalia's
       # caffeine. Absolute store path so the bind never depends on niri's PATH.
       "Mod+Alt+I" = {
         _props.hotkey-overlay-title = "Toggle Keep-Awake";
         spawn = [
-          "${config.my.scripts.keepawake}/bin/config.my.scripts.keepawake"
+          "${config.my.scripts.keepawake}/bin/keepawake"
           "--toggle"
         ];
       };
