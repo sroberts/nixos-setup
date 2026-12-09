@@ -174,7 +174,7 @@ in
         gzip
       ];
 
-      environment = cfg.environment;
+      inherit (cfg) environment;
 
       serviceConfig = {
         Type = "simple";

@@ -119,6 +119,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # treefmt-nix — single source of truth for `nix fmt` (formats the whole
+    # tree with no file arguments) and `checks.<system>.formatting` (runs
+    # nixfmt + statix + deadnix in `nix flake check` and CI).
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
@@ -135,12 +143,21 @@
   # via specialArgs + extraSpecialArgs below.
   outputs =
     {
+      self,
       nixpkgs,
       home-manager,
+      treefmt-nix,
       ...
     }@inputs:
     let
-      lib = nixpkgs.lib;
+      inherit (nixpkgs) lib;
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      treefmtEval = lib.genAttrs systems (
+        system: treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} ./treefmt.nix
+      );
 
       # Every directory under ./hosts is a machine. Drop in a new
       # hosts/<hostname>/ (a default.nix + its hardware-configuration.nix) and
@@ -171,6 +188,7 @@
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.extraSpecialArgs = { inherit inputs; };
+              home-manager.sharedModules = [ ./modules/umbriel-validate.nix ];
             }
           ];
         };
@@ -178,13 +196,17 @@
     {
       nixosConfigurations = lib.genAttrs hostNames mkHost;
 
-      # `nix fmt` formats all .nix files in the tree. pkgs.nixfmt is the RFC 166
-      # implementation that ships in nixpkgs. The tree is already nixfmt-clean
-      # and CI enforces it (`nix fmt --check` in .github/workflows/check.yml),
-      # so running this is a no-op unless you introduced drift.
-      formatter = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
-        system: nixpkgs.legacyPackages.${system}.nixfmt
-      );
+      # `nix fmt` formats the entire repo via treefmt-nix (nixfmt + statix +
+      # deadnix); bare `nix fmt` now works with no file arguments.
+      formatter = lib.genAttrs systems (system: treefmtEval.${system}.config.build.wrapper);
+
+      # Flake checks run by `nix flake check` and CI: formatting + static
+      # analysis (nixfmt, statix, deadnix). Umbriel config validation runs at
+      # build time via modules/umbriel-validate.nix (not here, so CI doesn't
+      # compile niri/noctalia/umbriel from source on every PR).
+      checks = lib.genAttrs systems (system: {
+        formatting = treefmtEval.${system}.config.build.check self;
+      });
 
       # Per-project dev environments — the Nix-native take on Omarchy's
       # dev-env installer / Bluefin's devcontainers. Instead of installing a
