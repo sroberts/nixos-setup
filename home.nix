@@ -2532,7 +2532,7 @@ let
   #            repo for the Outpost apps that are public. Private repos can't
   #            be fetched without a token, so their icons are vendored under
   #            assets/webapps/; apps with no icon of their own use a generic
-  #            Papirus one (the GTK icon theme below).
+  #            Adwaita one (the desktop icon theme below).
   #   actions — optional right-click shortcuts (name → path on the same host).
   #            They always open a new window (`webapp-launch --new`), since
   #            focusing the open one would drop the action's view.
@@ -2608,7 +2608,7 @@ let
       name = "Outpost";
       tailnetHost = "outpost";
       path = "/";
-      icon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/preferences-system-network.svg";
+      icon = "${pkgs.adwaita-icon-theme}/share/icons/Adwaita/scalable/places/network-server.svg";
     };
     yarr = {
       name = "yarr!";
@@ -2652,7 +2652,7 @@ let
       name = "Dossier";
       tailnetHost = "dossier";
       path = "/";
-      icon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/accessories-notes.svg";
+      icon = "${pkgs.adwaita-icon-theme}/share/icons/Adwaita/scalable/mimetypes/x-office-document.svg";
     };
     soft-serve = {
       name = "Soft Serve";
@@ -5540,8 +5540,8 @@ in
       package = pkgs.adw-gtk3;
     };
     iconTheme = {
-      name = "Papirus-Dark";
-      package = pkgs.papirus-icon-theme;
+      name = "Adwaita";
+      package = pkgs.adwaita-icon-theme;
     };
     cursorTheme = {
       name = "Adwaita";

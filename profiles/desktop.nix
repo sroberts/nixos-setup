@@ -449,10 +449,36 @@ in
 
   xdg.portal = {
     enable = true;
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-gtk
-      xdg-desktop-portal-gnome
-    ];
+    extraPortals =
+      (with pkgs; [
+        xdg-desktop-portal-gtk
+        xdg-desktop-portal-gnome
+      ])
+      ++ [
+        # Registers luciole.portal + org.freedesktop.impl.portal.desktop.luciole
+        # so both Umbriel (whose umbriel-portals.conf already prefers
+        # `FileChooser=luciole;gtk`) and niri below use Luciole's file chooser
+        # instead of GTK's.
+        inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
+      ];
+    # Override niri's bundled niri-portals.conf to route FileChooser through
+    # Luciole while keeping niri's existing portal defaults intact.
+    config.niri = {
+      default = [
+        "gnome"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.Access" = [ "gtk" ];
+      "org.freedesktop.impl.portal.Notification" = [ "gtk" ];
+      "org.freedesktop.impl.portal.Secret" = [
+        "oo7-portal"
+        "gnome-keyring"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = [
+        "luciole"
+        "gtk"
+      ];
+    };
   };
 
   # Screen recording backend for Noctalia's official `noctalia/screen_recorder`
