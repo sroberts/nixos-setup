@@ -770,6 +770,94 @@ let
     '';
   };
 
+  # Umbriel keybind cheatsheet (Mod+Shift+Slash, and "Show keybinds" in
+  # systemMenu when running Umbriel). Umbriel's built-in `cheatsheet-toggle`
+  # renders a fixed, non-scrolling overlay that overflows the 1440x960 laptop
+  # panel and lists unbound built-in action slots plus raw /nix/store paths.
+  # Feeding curated `title<TAB>shortcut · category` rows to `noctalia dmenu`
+  # reuses the themed, scrollable, fuzzy-searchable launcher panel instead.
+  # Read-only: both Enter and Escape dismiss cleanly with exit 0.
+  keybindsMenu = pkgs.writeShellApplication {
+    name = "keybinds-menu";
+    runtimeInputs = [ config.programs.noctalia.package ];
+    text = ''
+      printf '%s\t%s\n' \
+        'App launcher' 'Super+Space / Super+D · Apps & Menus' \
+        'System menu' 'Super+Alt+Space · Apps & Menus' \
+        'Web apps menu' 'Super+Alt+W · Apps & Menus' \
+        'Emoji picker' 'Super+Ctrl+E · Apps & Menus' \
+        'Keybinds cheatsheet' 'Super+Shift+/ · Apps & Menus' \
+        'Terminal (Ghostty)' 'Super+Return / Super+T · Apps & Menus' \
+        'Chromium' 'Super+Shift+B · Apps & Menus' \
+        'Files (Luciole)' 'Super+Shift+N · Apps & Menus' \
+        'Obsidian' 'Super+Shift+O · Apps & Menus' \
+        'Claude' 'Super+Shift+C · Apps & Menus' \
+        'Hermes' 'Super+Shift+A · Apps & Menus' \
+        'Slack' 'Super+Shift+S · Apps & Menus' \
+        'Signal' 'Super+Shift+G · Apps & Menus' \
+        'Spotify' 'Super+Shift+M · Apps & Menus' \
+        'Drop-down terminal (term)' 'Super+Shift+Return · Scratchpad' \
+        'Toggle stash scratchpad' 'Super+` · Scratchpad' \
+        'Move window to stash' 'Super+Shift+` · Scratchpad' \
+        'Restore window from stash' 'Super+Ctrl+` · Scratchpad' \
+        'Cycle stash windows' 'Super+Alt+` · Scratchpad' \
+        'Workspace overview' 'Super+O / top-left hot corner · Overview' \
+        'Live window spread' 'Super+Alt+O · Overview' \
+        'Cycle workspace layout' 'Super+Alt+T · Layout' \
+        'Toggle tabbed column' 'Super+W · Layout' \
+        'Toggle floating window' 'Super+V · Layout' \
+        'Switch tiled / floating focus' 'Super+Shift+V · Layout' \
+        'Toggle focused border glow' 'Super+Alt+B · Layout' \
+        'Manage mode (enter / exit)' 'Super+M (Esc / Return exits) · Manage' \
+        'Resize column width ±5%' 'Manage: H / L or ← / → · Manage' \
+        'Resize window height ±5%' 'Manage: K / J or ↑ / ↓ · Manage' \
+        'Move column to monitor (manage)' 'Manage: Shift+H / J / K / L · Manage' \
+        'Set layout: scrolling / dwindle / master / stacking' 'Manage: 1 / 2 / 3 / 4 (auto-exit) · Manage' \
+        'Toggle dwindle split direction' 'Manage: S · Manage' \
+        'Master window count - / +' 'Manage: [ / ] · Manage' \
+        'Center column (manage)' 'Manage: C (auto-exit) · Manage' \
+        'Toggle pinned window' 'Manage: P (auto-exit) · Manage' \
+        'Close window' 'Super+Q · Windows' \
+        'Focus column left / right' 'Super+H / L or ← / → · Windows' \
+        'Focus window up / down in column' 'Super+↑ / ↓ · Windows' \
+        'Focus first / last column' 'Super+Home / End · Windows' \
+        'Move column left / right' 'Super+Ctrl+H / L or ← / → · Windows' \
+        'Move window up / down in column' 'Super+Ctrl+↑ / ↓ · Windows' \
+        'Move column to first / last' 'Super+Ctrl+Home / End · Windows' \
+        'Consume / expel window into column' 'Super+[ / ] (or Super+.) · Windows' \
+        'Center column' 'Super+C · Windows' \
+        'Cycle column width presets' 'Super+R · Windows' \
+        'Cycle window height presets' 'Super+Shift+R · Windows' \
+        'Reset window height to 50%' 'Super+Ctrl+R · Windows' \
+        'Resize column width ±10%' 'Super+- / = · Windows' \
+        'Resize window height ±10%' 'Super+Shift+- / = · Windows' \
+        'Maximize column' 'Super+F · Windows' \
+        'Fullscreen window' 'Super+Shift+F · Windows' \
+        'Maximize window to edges' 'Super+Ctrl+F · Windows' \
+        'Next / previous workspace' 'Super+J / K (U/I, PgDn/PgUp, Wheel) · Workspaces' \
+        'Switch to workspace 1–9' 'Super+1..9 · Workspaces' \
+        'Previous active workspace' 'Super+Tab · Workspaces' \
+        'Move column to next / prev workspace' 'Super+Ctrl+J / K (U/I, PgDn/PgUp, Ctrl+Wheel) · Workspaces' \
+        'Move column to workspace 1–9' 'Super+Shift+1..9 · Workspaces' \
+        'Reorder workspace down / up' 'Super+Shift+U / I (PgDn/PgUp) · Workspaces' \
+        'Focus monitor' 'Super+Shift+H / J / K / L or Arrows · Monitors' \
+        'Move column to monitor' 'Super+Shift+Ctrl+H / J / K / L or Arrows · Monitors' \
+        'Screenshot region (annotated)' 'Print / Super+Alt+S · Capture' \
+        'Screenshot fullscreen' 'Ctrl+Print · Capture' \
+        'Screenshot window' 'Alt+Print · Capture' \
+        'Record focused screen' 'Super+Alt+R · Capture' \
+        'Record selected region' 'Super+Alt+Shift+R · Capture' \
+        'Color picker' 'Super+Alt+C · Capture' \
+        'Voice dictation (hold to talk)' 'Right Ctrl · Tools' \
+        'Lock screen' 'Super+Alt+L · Session' \
+        'Toggle keep-awake' 'Super+Alt+I · Session' \
+        'Turn displays off (DPMS)' 'Super+Shift+P · Session' \
+        'Toggle shortcuts inhibit (VMs / games)' 'Super+Shift+Esc · Session' \
+        'Log out (quit Umbriel)' 'Super+Shift+E · Session' |
+        noctalia dmenu --prompt "Keybinds" >/dev/null || true
+    '';
+  };
+
   # System menu (Mod+Alt+Space) — one key to a fuzzy list of session/system
   # actions, after Omarchy's menu. The picker is Noctalia's own launcher in
   # dmenu mode (`noctalia dmenu`, src/launcher/dmenu_cli.cpp): it reads
@@ -802,6 +890,7 @@ let
       osConfig.programs.umbriel.package
       config.programs.ghostty.package
       osConfig.services.power-profiles-daemon.package
+      keybindsMenu
       screensaver
       pkgs.systemd
       pkgs.util-linux # mountpoint
@@ -858,7 +947,7 @@ let
           ;;
         "Show keybinds")
           case "$comp" in
-            umbriel) exec umbriel msg cheatsheet-toggle ;;
+            umbriel) exec keybinds-menu ;;
             *) exec niri msg action show-hotkey-overlay ;;
           esac
           ;;
@@ -4493,7 +4582,7 @@ in
       keybinds = {
         # Help + menus + spawn
         "Mod+Shift+Slash" = {
-          action = "cheatsheet-toggle";
+          action = "spawn ${keybindsMenu}/bin/keybinds-menu";
           repeat = false;
         };
         "Mod+Alt+Space" = {
@@ -5154,6 +5243,9 @@ in
     # Also on Mod+Shift+C; on PATH too so `pick-color` works from a shell
     # (it prints the hex on stdout as well as copying it).
     pickColor
+    # Umbriel searchable keybind cheatsheet (Mod+Shift+/ and system-menu);
+    # on PATH too so `keybinds-menu` can be invoked from a shell.
+    keybindsMenu
     # Region picker for the screen recorder's `region` source
     # (Super+Alt+Shift+R). The noctalia/screen_recorder plugin shells out to
     # `slurp` on PATH.
