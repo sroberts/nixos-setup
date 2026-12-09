@@ -1,0 +1,473 @@
+# Omarchy-style fullscreen terminal screensaver (screensaver / screensaverRun / screensaverDismiss).
+{
+  config,
+  lib,
+  osConfig,
+  pkgs,
+  ...
+}:
+let
+  inherit (import ./lib/compositor.nix) compositorDetectFn shQuoteCmdFn;
+  # Screensaver, Omarchy-style: a random spy- or hacker-movie quote, animated by
+  # terminaltexteffects (`tte`) with a random effect per pass, in a
+  # fullscreen black ghostty on every output, mirrored: every screen plays the
+  # same quote with the same effect at the same moment. Any key, or focus
+  # leaving the screensaver, dismisses it, and dismissing it always locks the
+  # session: getting back to the desktop takes the password, however the
+  # screensaver ends.
+  #
+  #   screensaver          start it on every output (no-op if locked or running)
+  #   screensaver --stop   lock, then close every screensaver window
+  #
+  # Triggered by Noctalia's idle manager ([idle.behavior.screensaver], 5 min,
+  # half the lock timeout like Omarchy's 2.5/5). Its resume_command runs
+  # `--stop` on the first input after idle, so mouse movement dismisses it
+  # (and locks) too. When the 10 min idle lock comes up over a running
+  # screensaver, it takes focus, so the windows see focus leave and close
+  # behind the lock screen; unlocking never reveals a stale screensaver.
+  # From the system menu there is no idle period, so only a key or a focus
+  # change ends it.
+  #
+  # Windows are found by app-id (ghostty `--class`, which must be a valid GTK
+  # application id, hence the dots). The window rule that makes them
+  # fullscreen is in wayland.windowManager.niri.settings.window-rule.
+  screensaverAppId = "dev.sjr.screensaver";
+
+  # The one way a screensaver ends: lock first, wait for the lock screen to be
+  # up, then close the windows. Noctalia's lock is a session lock, which
+  # draws above every window, so the desktop is never visible in between.
+  # The windows close only after the lock is confirmed. If it never comes up
+  # (5 s), they stay open, so a lock failure leaves the screensaver on screen
+  # rather than revealing the desktop unlocked; a keypress then retries.
+  # A no-op when no screensaver is open, so the idle manager's
+  # resume_command cannot lock a session whose screensaver never started
+  # (e.g. input during the pre-action fade).
+  screensaverDismiss = pkgs.writeShellApplication {
+    name = "screensaver-dismiss";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = ''
+      ${compositorDetectFn}
+
+      app_id=${lib.escapeShellArg screensaverAppId}
+      comp=$(active_compositor)
+
+      case "$comp" in
+        niri)
+          mapfile -t windows < <(niri msg -j windows \
+            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
+          ;;
+        umbriel)
+          mapfile -t windows < <(umbriel windows --json \
+            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
+          ;;
+        *)
+          exit 0
+          ;;
+      esac
+      [ "''${#windows[@]}" -gt 0 ] || exit 0
+
+      locked() {
+        noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null
+      }
+      locked || noctalia msg session lock >/dev/null 2>&1 || true
+      for _ in $(seq 50); do
+        locked && break
+        sleep 0.1
+      done
+      if ! locked; then
+        echo "screensaver-dismiss: session did not lock; leaving the screensaver up" >&2
+        exit 1
+      fi
+
+      case "$comp" in
+        niri)
+          for id in "''${windows[@]}"; do niri msg action close-window --id "$id" || true; done
+          ;;
+        umbriel)
+          for id in "''${windows[@]}"; do umbriel msg window-close "$id" || true; done
+          ;;
+      esac
+    '';
+  };
+
+  screensaverQuotes = import ./screensaver-quotes.nix { inherit lib pkgs; };
+
+  # The loop inside each window: `screensaver-run <state-dir> <index>`.
+  #
+  # Every output shows the same thing at the same moment. Window 0 leads:
+  # before each pass it waits until every window has reported in for that
+  # pass, holds the previous quote long enough to read, then publishes the
+  # pass in $dir/pass ("N SEED COLS LINES QUOTE", written atomically). Every
+  # window, the leader included, then plays it. Mirroring rests on
+  # `tte --seed`, which seeds Python's global `random`, so it fixes both the
+  # effect choice and the effect's own randomness: with the same seed and the
+  # same canvas, every window renders the same frames. The canvas is the
+  # smallest terminal grid across the windows (each reports its size as it
+  # checks in), centred on the larger screens.
+  #
+  # Each window polls for a key (0.1 s read timeout) the whole time, and for
+  # focus leaving the screensaver once $dir/ready exists, i.e. once the
+  # launcher has finished moving windows between outputs. A window that
+  # never reports in only delays a pass by the 30 s check-in timeout.
+  screensaverRun = pkgs.writeShellApplication {
+    name = "screensaver-run";
+    runtimeInputs = [
+      pkgs.terminaltexteffects
+      pkgs.ncurses # tput
+      pkgs.coreutils # shuf, sort
+      pkgs.findutils
+      pkgs.gnugrep
+      pkgs.gawk
+      pkgs.gnused
+      pkgs.jq
+      osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
+    ];
+    text = ''
+      ${compositorDetectFn}
+
+      app_id=${lib.escapeShellArg screensaverAppId}
+      dir=$1
+      index=$2
+      comp=$(active_compositor)
+
+      stop_tte() {
+        if [ -n "''${tte_pid:-}" ]; then kill "$tte_pid" 2>/dev/null || true; fi
+        tte_pid=
+      }
+      # The window is being closed (dismissed from another window, or by
+      # --stop): nothing to do but stop.
+      trap 'stop_tte; exit 0' INT TERM HUP
+
+      # A key or a focus change here: lock, then close every window. If the
+      # lock fails, the screensaver keeps running and the next key retries.
+      quit_all() {
+        if ${lib.getExe screensaverDismiss}; then
+          stop_tte
+          exit 0
+        fi
+      }
+
+      is_screensaver_focused() {
+        case "$comp" in
+          niri)
+            niri msg -j focused-window | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
+            ;;
+          umbriel)
+            umbriel focused-window --json 2>/dev/null | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
+            ;;
+          *)
+            return 0
+            ;;
+        esac
+      }
+
+      # One poll step: exit everything on a key, or on focus leaving the
+      # screensaver windows once placement is done.
+      tick() {
+        if read -rsn1 -t 0.1; then quit_all; fi
+        if [ -e "$dir/ready" ] && ! is_screensaver_focused; then
+          quit_all
+        fi
+      }
+
+      # layout QUOTE COLS > text — wrap the quote to fill the shared grid and
+      # centre it. The wrap width is the grid minus a margin, then narrowed
+      # as far as it goes without adding a line, so the lines come out even
+      # (no single word stranded on the last one). A one-speaker quote has
+      # each line centred in the block; an exchange stays left-aligned so the
+      # speaker names line up. The attribution sits right-aligned under it.
+      # tte then centres the whole block on the canvas.
+      layout() {
+        local body attr width lines narrower
+        body=$(sed '/^@@$/,$d' "$1")
+        attr=$(sed '1,/^@@$/d' "$1")
+        width=$(($2 - 8))
+        [ "$width" -ge 20 ] || width=20
+        lines=$(printf '%s\n' "$body" | fold -s -w "$width" | wc -l)
+        while [ "$width" -gt 12 ]; do
+          narrower=$(printf '%s\n' "$body" | fold -s -w $((width - 1)) | wc -l)
+          [ "$narrower" -eq "$lines" ] || break
+          width=$((width - 1))
+        done
+        {
+          printf '%s\n' "$body" | fold -s -w "$width" | sed 's/[[:space:]]*$//'
+          echo "@@"
+          printf '%s\n' "$attr"
+        } | LC_ALL=C.UTF-8 gawk '
+          /^@@$/ { sep = 1; next }
+          { if (sep) a[++na] = $0; else b[++nb] = $0
+            if (length($0) > w) w = length($0) }
+          END {
+            # A dialogue exchange (its only attribution line is the film)
+            # stays left-aligned so the speaker names line up.
+            for (i = 1; i <= nb; i++)
+              printf "%*s%s\n", (na == 1 ? 0 : int((w - length(b[i])) / 2)), "", b[i]
+            print ""
+            for (i = 1; i <= na; i++) printf "%*s\n", w, a[i]
+          }'
+      }
+
+      # The pass number currently published in $dir/pass (0 if none yet).
+      published() {
+        if [ -e "$dir/pass" ]; then awk '{ print $1; exit }' "$dir/pass"; else echo 0; fi
+      }
+
+      printf '\033[?25l' # hide the terminal cursor
+      while [ ! -e "$dir/ready" ]; do tick; done
+      total=$(cat "$dir/count")
+
+      n=0
+      last=
+      while true; do
+        n=$((n + 1))
+        # Check in for pass n with this window's current grid.
+        printf '%s %s %s\n' "$n" "$(tput cols)" "$(tput lines)" > "$dir/at-$index.tmp"
+        mv "$dir/at-$index.tmp" "$dir/at-$index"
+
+        if [ "$index" -eq 0 ]; then
+          waited=0
+          while [ "$(cat "$dir"/at-* 2>/dev/null | awk -v n="$n" '$1 == n' | wc -l)" -lt "$total" ] \
+            && [ "$waited" -lt 300 ]; do
+            tick
+            waited=$((waited + 1))
+          done
+          # Hold the finished quote long enough to read (6 s).
+          if [ "$n" -gt 1 ]; then for _ in $(seq 60); do tick; done; fi
+          read -r cols lines < <(cat "$dir"/at-* | awk -v n="$n" '
+            $1 == n { if (!c || $2 < c) c = $2; if (!l || $3 < l) l = $3 }
+            END { print c, l }')
+          # A random quote, never the same one twice in a row, laid out once
+          # for the shared grid so every window plays identical text.
+          quote=$(find ${screensaverQuotes} -name '*.txt' | grep -vxF -- "$last" | shuf -n1)
+          last=$quote
+          layout "$quote" "$cols" > "$dir/text-$n"
+          rm -f "$dir/text-$((n - 2))"
+          # Canvas height: two rows under the smallest grid, so even that
+          # window has a spare row to shift the canvas into for centring.
+          printf '%s %s %s %s %s\n' "$n" "$(shuf -i 1-2147483647 -n1)" "$cols" "$((lines - 2))" "$dir/text-$n" \
+            > "$dir/pass.tmp"
+          mv "$dir/pass.tmp" "$dir/pass"
+        fi
+
+        while [ "$(published)" -lt "$n" ]; do tick; done
+        read -r _ seed cols lines quote < "$dir/pass"
+
+        # tte draws its canvas downward from the cursor, and its vertical
+        # canvas anchor counts from the terminal's bottom, so on a window
+        # taller than the shared canvas `--anchor-canvas c` leaves the
+        # padding all below the text. Centre vertically here instead, and let
+        # tte centre only horizontally (`s`: column offset, no row offset).
+        #
+        # Inside the canvas, tte centres the text with integer maths that can
+        # leave it a row high (rows count up from the bottom: the text's
+        # bottom row is 1 + delta, delta = canvas centre row - h/2). Redo that
+        # sum, then move the cursor so the TEXT, not the canvas, lands
+        # centred in this window. Clamped so the canvas stays on screen and
+        # tte's row-per-line prep never scrolls it.
+        rows=$(tput lines)
+        h=$(wc -l < "$quote")
+        delta=$((1 + (lines - 1) / 2 - h / 2))
+        above=$((lines - h - delta)) # canvas rows above the text
+        top=$(((rows - h) / 2 - above))
+        [ "$top" -le $((rows - lines - 1)) ] || top=$((rows - lines - 1))
+        [ "$top" -ge 0 ] || top=0
+        clear
+        tput cup "$top" 0
+        # print is excluded: it is a plain typewriter, not a screensaver.
+        # --no-restore-cursor/--no-eol: by default tte re-shows the cursor
+        # and prints a newline when an effect ends, leaving a cursor on
+        # screen through the hold between quotes.
+        tte --input-file "$quote" \
+          --seed "$seed" \
+          --frame-rate 120 \
+          --canvas-width "$cols" --canvas-height "$lines" \
+          --anchor-canvas s --anchor-text c \
+          --no-restore-cursor --no-eol \
+          --random-effect --exclude-effects print &
+        tte_pid=$!
+        while kill -0 "$tte_pid" 2>/dev/null; do tick; done
+        tte_pid=
+      done
+    '';
+  };
+
+  screensaver = pkgs.writeShellApplication {
+    name = "screensaver";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      osConfig.programs.niri.package
+      osConfig.programs.umbriel.package
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = ''
+      ${compositorDetectFn}
+      ${shQuoteCmdFn}
+
+      app_id=${lib.escapeShellArg screensaverAppId}
+      dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
+      comp=$(active_compositor)
+
+      ids() {
+        case "$comp" in
+          niri)
+            niri msg -j windows | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
+            ;;
+          umbriel)
+            umbriel windows --json | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
+            ;;
+        esac
+      }
+
+      if [ "''${1:-}" = "--stop" ]; then
+        exec ${lib.getExe screensaverDismiss}
+      fi
+
+      case "$comp" in
+        niri | umbriel) ;;
+        *) exit 0 ;;
+      esac
+
+      # Under the lock screen nobody would see it, and it would still be
+      # there after unlock.
+      if noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null; then exit 0; fi
+      [ -z "$(ids)" ] || exit 0
+
+      rm -rf "$dir"
+      mkdir -p "$dir"
+      # Whatever happens below, release the windows: they wait for this file
+      # before they start (and before they watch focus).
+      trap 'touch "$dir/ready"' EXIT
+
+      # Each output's font size is set from its logical size so every screen
+      # gets about the same character grid, ~64 columns by 18+ rows: the
+      # quote then fills a laptop panel and a 27" monitor alike. JetBrains
+      # Mono's cell is 0.6 em wide and ~1.32 em tall, and ghostty renders a
+      # point as 4/3 logical px, so a cell is ~0.8 pt wide and ~1.76 pt tall.
+      # The windows still share the smallest grid, so a miss here only costs
+      # a little margin, never alignment.
+      # Names and sizes come from ONE query, sorted by name so indices stay
+      # paired across the spawn and placement loops.
+      outputs=()
+      sizes=()
+      case "$comp" in
+        niri)
+          while read -r name size; do
+            outputs+=("$name")
+            sizes+=("$size")
+          done < <(niri msg -j outputs \
+            | jq -r 'to_entries | sort_by(.key)[]
+                | select(.value.current_mode != null and .value.logical != null)
+                | "\(.key) \([(.value.logical.width / (0.8 * 64)), (.value.logical.height / (1.76 * 18))]
+                    | [min, 12] | max | floor)"')
+          home=$(niri msg -j focused-output | jq -r '.name')
+          ;;
+        umbriel)
+          while read -r name size; do
+            outputs+=("$name")
+            sizes+=("$size")
+          done < <(umbriel outputs --json \
+            | jq -r 'sort_by(.name)[]
+                | select(.enabled and .logical_size.width > 0 and .logical_size.height > 0)
+                | "\(.name) \([(.logical_size.width / (0.8 * 64)), (.logical_size.height / (1.76 * 18))]
+                    | [min, 12] | max | floor)"')
+          home=$(umbriel outputs --json | jq -r 'first(.[] | select(.focused) | .name) // empty')
+          ;;
+      esac
+
+      # Spawn every window up front, through the compositor so they are its
+      # children, not ours. They all open on the focused output, however slowly
+      # ghostty starts; placement happens once they exist, so it never depends
+      # on start-up timing. Window i is sized for output i and titled
+      # "screensaver i" (a fixed --title, which the program can't change),
+      # which is how placement finds it.
+      for i in "''${!outputs[@]}"; do
+        cmd=(
+          ${lib.getExe config.programs.ghostty.package}
+          --class="$app_id"
+          --title="screensaver $i"
+          --gtk-single-instance=false
+          --background=#000000
+          --font-size="''${sizes[$i]}"
+          --window-padding-x=0 --window-padding-y=0
+          --window-decoration=none
+          --confirm-close-surface=false
+          --mouse-hide-while-typing=true
+          -e ${lib.getExe screensaverRun} "$dir" "$i"
+        )
+        case "$comp" in
+          niri) niri msg action spawn -- "''${cmd[@]}" ;;
+          umbriel) umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")" ;;
+        esac
+      done
+
+      # Up to 30 s for all of them to map.
+      mapfile -t windows < <(ids)
+      for _ in $(seq 300); do
+        [ "''${#windows[@]}" -ge "''${#outputs[@]}" ] && break
+        sleep 0.1
+        mapfile -t windows < <(ids)
+      done
+
+      # Move window i to output i, found by its title: each was sized for
+      # its own output. A window that is already there gets a no-op move.
+      placed=()
+      home_id=
+      case "$comp" in
+        niri)
+          for i in "''${!outputs[@]}"; do
+            id=$(niri msg -j windows | jq -r --arg a "$app_id" --arg t "screensaver $i" \
+              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
+            [ -n "$id" ] || continue
+            niri msg action move-window-to-monitor --id "$id" "''${outputs[$i]}"
+            placed+=("$id")
+            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
+          done
+          # A window moved by --id lands as a new column beside that output's
+          # active one, and niri does not scroll the view to it: it sits off to
+          # the side, partly off-screen, with the desktop still showing. Focusing
+          # each one makes it its workspace's active column and scrolls it into
+          # view. Then leave focus on the home output's window, so dismissing
+          # lands you back where you were.
+          for id in "''${placed[@]}"; do niri msg action focus-window --id "$id"; done
+          if [ -n "$home_id" ]; then
+            niri msg action focus-window --id "$home_id"
+          else
+            niri msg action focus-monitor "$home"
+          fi
+          ;;
+        umbriel)
+          for i in "''${!outputs[@]}"; do
+            id=$(umbriel windows --json | jq -r --arg a "$app_id" --arg t "screensaver $i" \
+              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
+            [ -n "$id" ] || continue
+            ws_idx=$(umbriel workspaces --json | jq -r --arg o "''${outputs[$i]}" \
+              'first(.[] | select(.output == $o and .active) | .index) // 1')
+            umbriel msg window-focus "$id"
+            umbriel msg window-move-to-workspace --index "$ws_idx" --output "''${outputs[$i]}"
+            placed+=("$id")
+            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
+          done
+          if [ -n "$home_id" ]; then
+            umbriel msg window-focus "$home_id"
+          fi
+          ;;
+      esac
+
+      echo "''${#windows[@]}" > "$dir/count"
+    '';
+  };
+in
+{
+  my.screensaverAppId = screensaverAppId;
+  my.scripts = {
+    inherit screensaver screensaverRun screensaverDismiss;
+  };
+}
