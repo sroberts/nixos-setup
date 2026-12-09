@@ -1,11 +1,660 @@
 # Umbriel Wayland compositor configuration (side-by-side with niri).
+#
+# Keybinds are declared once in `bindEntries` below and drive BOTH
+# `programs.umbriel.settings.keybinds` and `my.scripts.keybindsMenu` (the
+# searchable `noctalia dmenu` cheatsheet on Mod+Shift+/), so the cheat sheet
+# cannot drift from the active compositor binds.
 {
   config,
   lib,
   osConfig,
+  pkgs,
   ...
 }:
+let
+  noRepeat = action: {
+    inherit action;
+    repeat = false;
+  };
+  withCooldown = cooldown_ms: action: {
+    inherit action cooldown_ms;
+  };
+  locked = action: {
+    inherit action;
+    allow_when_locked = true;
+  };
+  lockedNoRepeat = action: {
+    inherit action;
+    allow_when_locked = true;
+    repeat = false;
+  };
+  resetSubmap = action: {
+    inherit action;
+    submap = "reset";
+  };
+
+  prettyKey =
+    key:
+    lib.replaceStrings
+      [
+        "Mod+"
+        "Slash"
+        "Grave"
+        "BracketLeft"
+        "BracketRight"
+        "Period"
+        "Minus"
+        "Equal"
+        "Escape"
+      ]
+      [
+        "Super+"
+        "/"
+        "`"
+        "["
+        "]"
+        "."
+        "-"
+        "="
+        "Esc"
+      ]
+      key;
+
+  # Single source of truth for Umbriel keybinds + keybinds-menu rows.
+  # Each entry carries `binds` (merged into programs.umbriel.settings.keybinds)
+  # and optionally `title` + `category` (+ `keys` override for grouped/aliased
+  # binds) to emit a row in `keybinds-menu`. Entries without `title` stay active
+  # in Umbriel while staying out of the cheatsheet (e.g. F-row media keys).
+  bindEntries = [
+    # ── Apps & Menus ────────────────────────────────────────────────────────
+    {
+      title = "App launcher";
+      keys = "Super+Space / Super+D";
+      category = "Apps & Menus";
+      binds = {
+        "Mod+Space" = noRepeat "spawn noctalia msg panel-toggle launcher";
+        "Mod+D" = noRepeat "spawn noctalia msg panel-toggle launcher";
+      };
+    }
+    {
+      title = "System menu";
+      category = "Apps & Menus";
+      binds."Mod+Alt+Space" = noRepeat "spawn ${config.my.scripts.systemMenu}/bin/system-menu";
+    }
+    {
+      title = "Web apps menu";
+      category = "Apps & Menus";
+      binds."Mod+Alt+W" = noRepeat "spawn ${lib.getExe config.my.scripts.webappMenu}";
+    }
+    {
+      title = "Emoji picker";
+      category = "Apps & Menus";
+      binds."Mod+Ctrl+E" = noRepeat "spawn noctalia msg panel-toggle launcher '/emo '";
+    }
+    {
+      title = "Keybinds cheatsheet";
+      category = "Apps & Menus";
+      binds."Mod+Shift+Slash" = noRepeat "spawn ${keybindsMenu}/bin/keybinds-menu";
+    }
+    {
+      title = "Terminal (Ghostty)";
+      keys = "Super+Return / Super+T";
+      category = "Apps & Menus";
+      binds = {
+        "Mod+Return" = noRepeat "spawn ghostty";
+        "Mod+T" = noRepeat "spawn ghostty";
+      };
+    }
+    {
+      title = "Chromium";
+      category = "Apps & Menus";
+      binds."Mod+Shift+B" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^chromium(-browser)?$' chromium";
+    }
+    {
+      title = "Files (Luciole)";
+      category = "Apps & Menus";
+      binds."Mod+Shift+N" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^dev\\.noctalia\\.luciole$' luciole";
+    }
+    {
+      title = "Obsidian";
+      category = "Apps & Menus";
+      binds."Mod+Shift+O" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^(md\\.obsidian\\.)?obsidian$' obsidian";
+    }
+    {
+      title = "Claude";
+      category = "Apps & Menus";
+      binds."Mod+Shift+C" =
+        noRepeat "spawn ${lib.getExe config.my.scripts.webappLaunch} 'https://claude.ai/'";
+    }
+    {
+      title = "Hermes";
+      category = "Apps & Menus";
+      binds."Mod+Shift+A" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^(hermes|com\\.nousresearch\\.hermes)$' hermes-desktop";
+    }
+    {
+      title = "Slack";
+      category = "Apps & Menus";
+      binds."Mod+Shift+S" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^slack$' slack";
+    }
+    {
+      title = "Signal";
+      category = "Apps & Menus";
+      binds."Mod+Shift+G" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^signal(-desktop)?$' signal-desktop";
+    }
+    {
+      title = "Spotify";
+      category = "Apps & Menus";
+      binds."Mod+Shift+M" =
+        noRepeat "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^spotify$' spotify";
+    }
+
+    # ── Scratchpads ─────────────────────────────────────────────────────────
+    {
+      title = "Drop-down terminal (term)";
+      category = "Scratchpad";
+      binds."Mod+Shift+Return" = noRepeat "scratchpad-toggle term";
+    }
+    {
+      title = "Toggle stash scratchpad";
+      category = "Scratchpad";
+      binds."Mod+Grave" = noRepeat "scratchpad-toggle stash";
+    }
+    {
+      title = "Move window to stash";
+      category = "Scratchpad";
+      binds."Mod+Shift+Grave" = noRepeat "window-move-to-scratchpad stash";
+    }
+    {
+      title = "Restore window from stash";
+      category = "Scratchpad";
+      binds."Mod+Ctrl+Grave" = noRepeat "window-restore-from-scratchpad stash";
+    }
+    {
+      title = "Cycle stash windows";
+      category = "Scratchpad";
+      binds."Mod+Alt+Grave" = "scratchpad-focus-next stash";
+    }
+
+    # ── Overviews & Layouts ─────────────────────────────────────────────────
+    {
+      title = "Workspace overview";
+      keys = "Super+O / top-left hot corner";
+      category = "Overview";
+      binds."Mod+O" = noRepeat "overview-toggle";
+    }
+    {
+      title = "Live window spread";
+      category = "Overview";
+      binds."Mod+Alt+O" = noRepeat "overview-toggle spread";
+    }
+    {
+      title = "Cycle workspace layout";
+      category = "Layout";
+      binds."Mod+Alt+T" = noRepeat "workspace-set-layout toggle";
+    }
+    {
+      title = "Toggle tabbed column";
+      category = "Layout";
+      binds."Mod+W" = noRepeat "column-toggle-tabbed";
+    }
+    {
+      title = "Toggle floating window";
+      category = "Layout";
+      binds."Mod+V" = noRepeat "window-toggle-floating";
+    }
+    {
+      title = "Switch tiled / floating focus";
+      category = "Layout";
+      binds."Mod+Shift+V" = noRepeat "window-focus-switch-floating";
+    }
+    {
+      title = "Toggle focused border glow";
+      category = "Layout";
+      binds."Mod+Alt+B" = noRepeat "effect-border-toggle";
+    }
+
+    # ── Modal `manage` submap (Mod+M) ───────────────────────────────────────
+    {
+      title = "Manage mode (enter / exit)";
+      keys = "Super+M (Esc / Return exits)";
+      category = "Manage";
+      binds = {
+        "Mod+M" = noRepeat "submap manage";
+        "submap[manage],Escape" = "submap reset";
+        "submap[manage],Return" = "submap reset";
+        "submap[manage],Mod+M" = "submap reset";
+      };
+    }
+    {
+      title = "Resize column width ±5%";
+      keys = "Manage: H / L or ← / →";
+      category = "Manage";
+      binds = {
+        "submap[manage],H" = "window-modify-primary-extent -0.05";
+        "submap[manage],L" = "window-modify-primary-extent +0.05";
+        "submap[manage],Left" = "window-modify-primary-extent -0.05";
+        "submap[manage],Right" = "window-modify-primary-extent +0.05";
+      };
+    }
+    {
+      title = "Resize window height ±5%";
+      keys = "Manage: K / J or ↑ / ↓";
+      category = "Manage";
+      binds = {
+        "submap[manage],K" = "window-modify-secondary-extent -0.05";
+        "submap[manage],J" = "window-modify-secondary-extent +0.05";
+        "submap[manage],Up" = "window-modify-secondary-extent -0.05";
+        "submap[manage],Down" = "window-modify-secondary-extent +0.05";
+      };
+    }
+    {
+      title = "Move column to monitor (manage)";
+      keys = "Manage: Shift+H / J / K / L";
+      category = "Manage";
+      binds = {
+        "submap[manage],Shift+H" = "column-move-to-output-left";
+        "submap[manage],Shift+L" = "column-move-to-output-right";
+        "submap[manage],Shift+K" = "column-move-to-output-up";
+        "submap[manage],Shift+J" = "column-move-to-output-down";
+      };
+    }
+    {
+      title = "Set layout: scrolling / dwindle / master / stacking";
+      keys = "Manage: 1 / 2 / 3 / 4 (auto-exit)";
+      category = "Manage";
+      binds = {
+        "submap[manage],1" = resetSubmap "workspace-set-layout scrolling";
+        "submap[manage],2" = resetSubmap "workspace-set-layout dwindle";
+        "submap[manage],3" = resetSubmap "workspace-set-layout master";
+        "submap[manage],4" = resetSubmap "workspace-set-layout stacking";
+      };
+    }
+    {
+      title = "Toggle dwindle split direction";
+      keys = "Manage: S";
+      category = "Manage";
+      binds."submap[manage],S" = "layout-toggle-split";
+    }
+    {
+      title = "Master window count - / +";
+      keys = "Manage: [ / ]";
+      category = "Manage";
+      binds = {
+        "submap[manage],BracketLeft" = "layout-master-count-decrease";
+        "submap[manage],BracketRight" = "layout-master-count-increase";
+      };
+    }
+    {
+      title = "Center column (manage)";
+      keys = "Manage: C (auto-exit)";
+      category = "Manage";
+      binds."submap[manage],C" = resetSubmap "column-center";
+    }
+    {
+      title = "Toggle pinned window";
+      keys = "Manage: P (auto-exit)";
+      category = "Manage";
+      binds."submap[manage],P" = resetSubmap "window-toggle-pinned";
+    }
+
+    # ── Windows & Sizing ────────────────────────────────────────────────────
+    {
+      title = "Close window";
+      category = "Windows";
+      binds."Mod+Q" = noRepeat "window-close";
+    }
+    {
+      title = "Focus column left / right";
+      keys = "Super+H / L or ← / →";
+      category = "Windows";
+      binds = {
+        "Mod+Left" = "window-focus-left";
+        "Mod+Right" = "window-focus-right";
+        "Mod+H" = "window-focus-left";
+        "Mod+L" = "window-focus-right";
+        "Mod+WheelRight" = "window-focus-right";
+        "Mod+WheelLeft" = "window-focus-left";
+        "Mod+Shift+WheelDown" = "window-focus-right";
+        "Mod+Shift+WheelUp" = "window-focus-left";
+      };
+    }
+    {
+      title = "Focus window up / down in column";
+      keys = "Super+↑ / ↓";
+      category = "Windows";
+      binds = {
+        "Mod+Down" = "window-focus-down";
+        "Mod+Up" = "window-focus-up";
+      };
+    }
+    {
+      title = "Focus first / last column";
+      keys = "Super+Home / End";
+      category = "Windows";
+      binds = {
+        "Mod+Home" = "column-focus-first";
+        "Mod+End" = "column-focus-last";
+      };
+    }
+    {
+      title = "Move column left / right";
+      keys = "Super+Ctrl+H / L or ← / →";
+      category = "Windows";
+      binds = {
+        "Mod+Ctrl+Left" = "column-move-left";
+        "Mod+Ctrl+Right" = "column-move-right";
+        "Mod+Ctrl+H" = "column-move-left";
+        "Mod+Ctrl+L" = "column-move-right";
+        "Mod+Ctrl+WheelRight" = "column-move-right";
+        "Mod+Ctrl+WheelLeft" = "column-move-left";
+        "Mod+Ctrl+Shift+WheelDown" = "column-move-right";
+        "Mod+Ctrl+Shift+WheelUp" = "column-move-left";
+      };
+    }
+    {
+      title = "Move window up / down in column";
+      keys = "Super+Ctrl+↑ / ↓";
+      category = "Windows";
+      binds = {
+        "Mod+Ctrl+Down" = "window-move-down";
+        "Mod+Ctrl+Up" = "window-move-up";
+      };
+    }
+    {
+      title = "Move column to first / last";
+      keys = "Super+Ctrl+Home / End";
+      category = "Windows";
+      binds = {
+        "Mod+Ctrl+Home" = "column-move-to-first";
+        "Mod+Ctrl+End" = "column-move-to-last";
+      };
+    }
+    {
+      title = "Consume / expel window into column";
+      keys = "Super+[ / ] (or Super+.)";
+      category = "Windows";
+      binds = {
+        "Mod+BracketLeft" = "window-consume-or-expel-left";
+        "Mod+BracketRight" = "window-consume-or-expel-right";
+        "Mod+Period" = "window-consume-or-expel-right";
+      };
+    }
+    {
+      title = "Center column";
+      category = "Windows";
+      binds."Mod+C" = "column-center";
+    }
+    {
+      title = "Cycle column width presets";
+      category = "Windows";
+      binds."Mod+R" = "window-cycle-primary-extent";
+    }
+    {
+      title = "Cycle window height presets";
+      category = "Windows";
+      binds."Mod+Shift+R" = "window-cycle-secondary-extent";
+    }
+    {
+      title = "Reset window height to 50%";
+      category = "Windows";
+      binds."Mod+Ctrl+R" = "window-set-secondary-extent 0.5";
+    }
+    {
+      title = "Resize column width ±10%";
+      keys = "Super+- / =";
+      category = "Windows";
+      binds = {
+        "Mod+Minus" = "window-modify-primary-extent -0.1";
+        "Mod+Equal" = "window-modify-primary-extent +0.1";
+      };
+    }
+    {
+      title = "Resize window height ±10%";
+      keys = "Super+Shift+- / =";
+      category = "Windows";
+      binds = {
+        "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
+        "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
+      };
+    }
+    {
+      title = "Maximize column";
+      category = "Windows";
+      binds."Mod+F" = noRepeat "window-toggle-maximize";
+    }
+    {
+      title = "Fullscreen window";
+      category = "Windows";
+      binds."Mod+Shift+F" = noRepeat "window-toggle-fullscreen";
+    }
+    {
+      title = "Maximize window to edges";
+      category = "Windows";
+      binds."Mod+Ctrl+F" = noRepeat "window-toggle-maximize-to-edges";
+    }
+
+    # ── Workspaces & Monitors ───────────────────────────────────────────────
+    {
+      title = "Next / previous workspace";
+      keys = "Super+J / K (U/I, PgDn/PgUp, Wheel)";
+      category = "Workspaces";
+      binds = {
+        "Mod+J" = "workspace-next";
+        "Mod+K" = "workspace-previous";
+        "Mod+Page_Down" = "workspace-next";
+        "Mod+Page_Up" = "workspace-previous";
+        "Mod+U" = "workspace-next";
+        "Mod+I" = "workspace-previous";
+        "Mod+WheelDown" = withCooldown 150 "workspace-next";
+        "Mod+WheelUp" = withCooldown 150 "workspace-previous";
+      };
+    }
+    {
+      title = "Switch to workspace 1–9";
+      keys = "Super+1..9";
+      category = "Workspaces";
+      binds = lib.listToAttrs (
+        map (n: lib.nameValuePair "Mod+${toString n}" "workspace-switch --index ${toString n}") (
+          lib.range 1 9
+        )
+      );
+    }
+    {
+      title = "Previous active workspace";
+      category = "Workspaces";
+      binds."Mod+Tab" = "workspace-focus-last";
+    }
+    {
+      title = "Move column to next / prev workspace";
+      keys = "Super+Ctrl+J / K (U/I, PgDn/PgUp, Ctrl+Wheel)";
+      category = "Workspaces";
+      binds = {
+        "Mod+Ctrl+J" = "column-move-to-workspace-next";
+        "Mod+Ctrl+K" = "column-move-to-workspace-previous";
+        "Mod+Ctrl+Page_Down" = "column-move-to-workspace-next";
+        "Mod+Ctrl+Page_Up" = "column-move-to-workspace-previous";
+        "Mod+Ctrl+U" = "column-move-to-workspace-next";
+        "Mod+Ctrl+I" = "column-move-to-workspace-previous";
+        "Mod+Ctrl+WheelDown" = withCooldown 150 "column-move-to-workspace-next";
+        "Mod+Ctrl+WheelUp" = withCooldown 150 "column-move-to-workspace-previous";
+      };
+    }
+    {
+      title = "Move column to workspace 1–9";
+      keys = "Super+Shift+1..9";
+      category = "Workspaces";
+      binds = lib.listToAttrs (
+        map (
+          n: lib.nameValuePair "Mod+Shift+${toString n}" "column-move-to-workspace --index ${toString n}"
+        ) (lib.range 1 9)
+      );
+    }
+    {
+      title = "Reorder workspace down / up";
+      keys = "Super+Shift+U / I (PgDn/PgUp)";
+      category = "Workspaces";
+      binds = {
+        "Mod+Shift+Page_Down" = "workspace-move-down";
+        "Mod+Shift+Page_Up" = "workspace-move-up";
+        "Mod+Shift+U" = "workspace-move-down";
+        "Mod+Shift+I" = "workspace-move-up";
+      };
+    }
+    {
+      title = "Focus monitor";
+      keys = "Super+Shift+H / J / K / L or Arrows";
+      category = "Monitors";
+      binds = {
+        "Mod+Shift+Left" = "output-focus-left";
+        "Mod+Shift+Right" = "output-focus-right";
+        "Mod+Shift+Down" = "output-focus-down";
+        "Mod+Shift+Up" = "output-focus-up";
+        "Mod+Shift+H" = "output-focus-left";
+        "Mod+Shift+L" = "output-focus-right";
+        "Mod+Shift+J" = "output-focus-down";
+        "Mod+Shift+K" = "output-focus-up";
+      };
+    }
+    {
+      title = "Move column to monitor";
+      keys = "Super+Shift+Ctrl+H / J / K / L or Arrows";
+      category = "Monitors";
+      binds = {
+        "Mod+Shift+Ctrl+Left" = "column-move-to-output-left";
+        "Mod+Shift+Ctrl+Right" = "column-move-to-output-right";
+        "Mod+Shift+Ctrl+Down" = "column-move-to-output-down";
+        "Mod+Shift+Ctrl+Up" = "column-move-to-output-up";
+        "Mod+Shift+Ctrl+H" = "column-move-to-output-left";
+        "Mod+Shift+Ctrl+L" = "column-move-to-output-right";
+        "Mod+Shift+Ctrl+J" = "column-move-to-output-down";
+        "Mod+Shift+Ctrl+K" = "column-move-to-output-up";
+      };
+    }
+
+    # ── Capture & Tools ─────────────────────────────────────────────────────
+    {
+      title = "Screenshot region (annotated)";
+      keys = "Print / Super+Alt+S";
+      category = "Capture";
+      binds = {
+        "Print" = noRepeat "spawn noctalia msg screenshot-region";
+        "Mod+Alt+S" = noRepeat "spawn noctalia msg screenshot-region";
+      };
+    }
+    {
+      title = "Screenshot fullscreen";
+      category = "Capture";
+      binds."Ctrl+Print" = noRepeat "spawn noctalia msg screenshot-fullscreen";
+    }
+    {
+      title = "Screenshot window";
+      category = "Capture";
+      binds."Alt+Print" = noRepeat "spawn noctalia msg screenshot-window";
+    }
+    {
+      title = "Record focused screen";
+      category = "Capture";
+      binds."Mod+Alt+R" =
+        noRepeat "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle focused";
+    }
+    {
+      title = "Record selected region";
+      category = "Capture";
+      binds."Mod+Alt+Shift+R" =
+        noRepeat "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle region";
+    }
+    {
+      title = "Color picker";
+      category = "Capture";
+      binds."Mod+Alt+C" = noRepeat "spawn ${config.my.scripts.pickColor}/bin/pick-color";
+    }
+    # Voxtype listens directly on evdev (no Umbriel bind), kept here so it
+    # appears in the searchable cheatsheet alongside compositor shortcuts.
+    {
+      title = "Voice dictation (hold to talk)";
+      keys = "Right Ctrl";
+      category = "Tools";
+      binds = { };
+    }
+
+    # ── Session ─────────────────────────────────────────────────────────────
+    {
+      title = "Lock screen";
+      category = "Session";
+      binds."Super+Alt+L" = noRepeat "spawn noctalia msg session lock";
+    }
+    {
+      title = "Toggle keep-awake";
+      category = "Session";
+      binds."Mod+Alt+I" = noRepeat "spawn ${config.my.scripts.keepawake}/bin/keepawake --toggle";
+    }
+    {
+      title = "Turn displays off (DPMS)";
+      category = "Session";
+      binds."Mod+Shift+P" = noRepeat "dpms-off";
+    }
+    {
+      title = "Toggle shortcuts inhibit (VMs / games)";
+      category = "Session";
+      binds."Mod+Shift+Escape" = {
+        action = "shortcuts-inhibit-toggle";
+        allow_when_inhibited = true;
+        repeat = false;
+      };
+    }
+    {
+      title = "Log out (quit Umbriel)";
+      category = "Session";
+      binds."Mod+Shift+E" = noRepeat "session-quit";
+    }
+
+    # ── Media + brightness keys (omitted from cheatsheet; keycaps are labelled)
+    {
+      binds = {
+        "XF86AudioRaiseVolume" = locked "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+";
+        "XF86AudioLowerVolume" = locked "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+        "XF86AudioMute" = lockedNoRepeat "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+        "XF86AudioMicMute" = lockedNoRepeat "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+        "XF86AudioPlay" = lockedNoRepeat "spawn playerctl play-pause";
+        "XF86AudioNext" = locked "spawn playerctl next";
+        "XF86AudioPrev" = locked "spawn playerctl previous";
+        "XF86MonBrightnessUp" = locked "spawn brightnessctl s 5%+";
+        "XF86MonBrightnessDown" = locked "spawn brightnessctl s 5%-";
+      };
+    }
+  ];
+
+  # Generated TSV rows for `noctalia dmenu --prompt "Keybinds"`:
+  # `<Title>\t<Shortcut · Category>` — one row per titled entry above.
+  keybindsTsv = pkgs.writeText "umbriel-keybinds.tsv" (
+    lib.concatMapStrings (
+      entry:
+      let
+        shortcut = entry.keys or (prettyKey (lib.head (builtins.attrNames entry.binds)));
+      in
+      "${entry.title}\t${shortcut} · ${entry.category}\n"
+    ) (builtins.filter (e: e ? title) bindEntries)
+  );
+
+  # Umbriel keybind cheatsheet (Mod+Shift+Slash, and "Show keybinds" in
+  # systemMenu when running Umbriel). Read-only: Enter or Escape exits 0.
+  keybindsMenu = pkgs.writeShellApplication {
+    name = "keybinds-menu";
+    runtimeInputs = [ config.programs.noctalia.package ];
+    text = ''
+      noctalia dmenu --prompt "Keybinds" < ${keybindsTsv} >/dev/null || true
+    '';
+  };
+in
 {
+  my.scripts.keybindsMenu = keybindsMenu;
+
   # Umbriel config — side-by-side compositor from the Noctalia ecosystem
   # (picked in noctalia-greeter via the session menu / F3). Mirrors the niri
   # setup above (outputs, touchpad, lid-close lock, screensaver rule, and the
@@ -261,427 +910,9 @@
         }
       ];
 
-      # Defining [keybinds] replaces Umbriel's built-in bind set, so every
-      # active bind is declared here — mirroring niri's binds 1:1, plus
-      # Umbriel-native extras: workspace overview (Mod+O) & live window spread
-      # (Mod+Alt+O), scratchpads (Mod+Grave / Mod+Shift+Return), per-workspace
-      # layout toggle (Mod+Alt+T), border effect toggle (Mod+Alt+B), the modal
-      # `manage` submap (Mod+M), and shortcuts-inhibit escape (Mod+Shift+Escape).
-      keybinds = {
-        # Help + menus + spawn
-        "Mod+Shift+Slash" = {
-          action = "spawn ${config.my.scripts.keybindsMenu}/bin/keybinds-menu";
-          repeat = false;
-        };
-        "Mod+Alt+Space" = {
-          action = "spawn ${config.my.scripts.systemMenu}/bin/system-menu";
-          repeat = false;
-        };
-        "Mod+T" = {
-          action = "spawn ghostty";
-          repeat = false;
-        };
-        "Mod+Return" = {
-          action = "spawn ghostty";
-          repeat = false;
-        };
-        "Mod+Space" = {
-          action = "spawn noctalia msg panel-toggle launcher";
-          repeat = false;
-        };
-        "Mod+D" = {
-          action = "spawn noctalia msg panel-toggle launcher";
-          repeat = false;
-        };
-        "Mod+Ctrl+E" = {
-          action = "spawn noctalia msg panel-toggle launcher '/emo '";
-          repeat = false;
-        };
-
-        # Launch-or-focus app binds (same scripts and regexes as niri)
-        "Mod+Shift+B" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^chromium(-browser)?$' chromium";
-          repeat = false;
-        };
-        "Mod+Shift+O" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^(md\\.obsidian\\.)?obsidian$' obsidian";
-          repeat = false;
-        };
-        "Mod+Shift+S" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^slack$' slack";
-          repeat = false;
-        };
-        "Mod+Shift+G" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^signal(-desktop)?$' signal-desktop";
-          repeat = false;
-        };
-        "Mod+Shift+M" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^spotify$' spotify";
-          repeat = false;
-        };
-        "Mod+Shift+N" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^dev\\.noctalia\\.luciole$' luciole";
-          repeat = false;
-        };
-        "Mod+Shift+A" = {
-          action = "spawn ${config.my.scripts.launchOrFocus}/bin/launch-or-focus '^(hermes|com\\.nousresearch\\.hermes)$' hermes-desktop";
-          repeat = false;
-        };
-
-        # Web apps
-        "Mod+Shift+C" = {
-          action = "spawn ${lib.getExe config.my.scripts.webappLaunch} 'https://claude.ai/'";
-          repeat = false;
-        };
-        "Mod+Alt+W" = {
-          action = "spawn ${lib.getExe config.my.scripts.webappMenu}";
-          repeat = false;
-        };
-
-        # Window close
-        "Mod+Q" = {
-          action = "window-close";
-          repeat = false;
-        };
-
-        # Column focus (arrows + vim keys)
-        "Mod+Left" = "window-focus-left";
-        "Mod+Right" = "window-focus-right";
-        "Mod+H" = "window-focus-left";
-        "Mod+L" = "window-focus-right";
-
-        # Window focus within column (arrows) + vim J/K workspace switching
-        "Mod+Down" = "window-focus-down";
-        "Mod+Up" = "window-focus-up";
-        "Mod+J" = "workspace-next";
-        "Mod+K" = "workspace-previous";
-
-        # Column / window move (Ctrl = move)
-        "Mod+Ctrl+Left" = "column-move-left";
-        "Mod+Ctrl+Right" = "column-move-right";
-        "Mod+Ctrl+H" = "column-move-left";
-        "Mod+Ctrl+L" = "column-move-right";
-        "Mod+Ctrl+Down" = "window-move-down";
-        "Mod+Ctrl+Up" = "window-move-up";
-        "Mod+Ctrl+J" = "column-move-to-workspace-next";
-        "Mod+Ctrl+K" = "column-move-to-workspace-previous";
-
-        # First / last column
-        "Mod+Home" = "column-focus-first";
-        "Mod+End" = "column-focus-last";
-        "Mod+Ctrl+Home" = "column-move-to-first";
-        "Mod+Ctrl+End" = "column-move-to-last";
-
-        # Monitor focus (Shift = monitor)
-        "Mod+Shift+Left" = "output-focus-left";
-        "Mod+Shift+Right" = "output-focus-right";
-        "Mod+Shift+Down" = "output-focus-down";
-        "Mod+Shift+Up" = "output-focus-up";
-        "Mod+Shift+H" = "output-focus-left";
-        "Mod+Shift+L" = "output-focus-right";
-        "Mod+Shift+J" = "output-focus-down";
-        "Mod+Shift+K" = "output-focus-up";
-
-        # Move column to monitor (Shift+Ctrl)
-        "Mod+Shift+Ctrl+Left" = "column-move-to-output-left";
-        "Mod+Shift+Ctrl+Right" = "column-move-to-output-right";
-        "Mod+Shift+Ctrl+Down" = "column-move-to-output-down";
-        "Mod+Shift+Ctrl+Up" = "column-move-to-output-up";
-        "Mod+Shift+Ctrl+H" = "column-move-to-output-left";
-        "Mod+Shift+Ctrl+L" = "column-move-to-output-right";
-        "Mod+Shift+Ctrl+J" = "column-move-to-output-down";
-        "Mod+Shift+Ctrl+K" = "column-move-to-output-up";
-
-        # Workspace focus / move (Page keys + U/I)
-        "Mod+Page_Down" = "workspace-next";
-        "Mod+Page_Up" = "workspace-previous";
-        "Mod+U" = "workspace-next";
-        "Mod+I" = "workspace-previous";
-        "Mod+Ctrl+Page_Down" = "column-move-to-workspace-next";
-        "Mod+Ctrl+Page_Up" = "column-move-to-workspace-previous";
-        "Mod+Ctrl+U" = "column-move-to-workspace-next";
-        "Mod+Ctrl+I" = "column-move-to-workspace-previous";
-        "Mod+Shift+Page_Down" = "workspace-move-down";
-        "Mod+Shift+Page_Up" = "workspace-move-up";
-        "Mod+Shift+U" = "workspace-move-down";
-        "Mod+Shift+I" = "workspace-move-up";
-
-        # Scroll wheel = workspaces / columns
-        "Mod+WheelDown" = {
-          action = "workspace-next";
-          cooldown_ms = 150;
-        };
-        "Mod+WheelUp" = {
-          action = "workspace-previous";
-          cooldown_ms = 150;
-        };
-        "Mod+Ctrl+WheelDown" = {
-          action = "column-move-to-workspace-next";
-          cooldown_ms = 150;
-        };
-        "Mod+Ctrl+WheelUp" = {
-          action = "column-move-to-workspace-previous";
-          cooldown_ms = 150;
-        };
-        "Mod+WheelRight" = "window-focus-right";
-        "Mod+WheelLeft" = "window-focus-left";
-        "Mod+Ctrl+WheelRight" = "column-move-right";
-        "Mod+Ctrl+WheelLeft" = "column-move-left";
-        "Mod+Shift+WheelDown" = "window-focus-right";
-        "Mod+Shift+WheelUp" = "window-focus-left";
-        "Mod+Ctrl+Shift+WheelDown" = "column-move-right";
-        "Mod+Ctrl+Shift+WheelUp" = "column-move-left";
-
-        # Numeric workspace switch + move (per-output dynamic slots)
-        "Mod+1" = "workspace-switch --index 1";
-        "Mod+2" = "workspace-switch --index 2";
-        "Mod+3" = "workspace-switch --index 3";
-        "Mod+4" = "workspace-switch --index 4";
-        "Mod+5" = "workspace-switch --index 5";
-        "Mod+6" = "workspace-switch --index 6";
-        "Mod+7" = "workspace-switch --index 7";
-        "Mod+8" = "workspace-switch --index 8";
-        "Mod+9" = "workspace-switch --index 9";
-        "Mod+Shift+1" = "column-move-to-workspace --index 1";
-        "Mod+Shift+2" = "column-move-to-workspace --index 2";
-        "Mod+Shift+3" = "column-move-to-workspace --index 3";
-        "Mod+Shift+4" = "column-move-to-workspace --index 4";
-        "Mod+Shift+5" = "column-move-to-workspace --index 5";
-        "Mod+Shift+6" = "column-move-to-workspace --index 6";
-        "Mod+Shift+7" = "column-move-to-workspace --index 7";
-        "Mod+Shift+8" = "column-move-to-workspace --index 8";
-        "Mod+Shift+9" = "column-move-to-workspace --index 9";
-
-        # Previous workspace toggle + Umbriel overviews (workspace + live spread)
-        "Mod+Tab" = "workspace-focus-last";
-        "Mod+O" = {
-          action = "overview-toggle";
-          repeat = false;
-        };
-        "Mod+Alt+O" = {
-          action = "overview-toggle spread";
-          repeat = false;
-        };
-
-        # Scratchpads: Mod+Grave manages the `stash` scratchpad for tucking
-        # any window away; Mod+Shift+Return summons the dedicated drop-down
-        # Ghostty scratchpad (`term`).
-        "Mod+Grave" = {
-          action = "scratchpad-toggle stash";
-          repeat = false;
-        };
-        "Mod+Shift+Grave" = {
-          action = "window-move-to-scratchpad stash";
-          repeat = false;
-        };
-        "Mod+Ctrl+Grave" = {
-          action = "window-restore-from-scratchpad stash";
-          repeat = false;
-        };
-        "Mod+Alt+Grave" = "scratchpad-focus-next stash";
-        "Mod+Shift+Return" = {
-          action = "scratchpad-toggle term";
-          repeat = false;
-        };
-
-        # Consume / expel
-        "Mod+BracketLeft" = "window-consume-or-expel-left";
-        "Mod+BracketRight" = "window-consume-or-expel-right";
-        "Mod+Period" = "window-consume-or-expel-right";
-
-        # Sizing
-        "Mod+R" = "window-cycle-primary-extent";
-        "Mod+Shift+R" = "window-cycle-secondary-extent";
-        "Mod+Ctrl+R" = "window-set-secondary-extent 0.5";
-        "Mod+F" = {
-          action = "window-toggle-maximize";
-          repeat = false;
-        };
-        "Mod+Shift+F" = {
-          action = "window-toggle-fullscreen";
-          repeat = false;
-        };
-        "Mod+Ctrl+F" = {
-          action = "window-toggle-maximize-to-edges";
-          repeat = false;
-        };
-        "Mod+C" = "column-center";
-        "Mod+Minus" = "window-modify-primary-extent -0.1";
-        "Mod+Equal" = "window-modify-primary-extent +0.1";
-        "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
-        "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
-
-        # Floating + tabbed display + per-workspace layout cycling
-        "Mod+V" = {
-          action = "window-toggle-floating";
-          repeat = false;
-        };
-        "Mod+Shift+V" = {
-          action = "window-focus-switch-floating";
-          repeat = false;
-        };
-        "Mod+W" = {
-          action = "column-toggle-tabbed";
-          repeat = false;
-        };
-        "Mod+Alt+T" = {
-          action = "workspace-set-layout toggle";
-          repeat = false;
-        };
-        "Mod+Alt+B" = {
-          action = "effect-border-toggle";
-          repeat = false;
-        };
-
-        # Modal `manage` submap (Mod+M): quick resize, cross-monitor moves, and
-        # direct layout/split control without 4-key chords. Exits on Escape,
-        # Return, Mod+M, or after one-shot layout picks.
-        "Mod+M" = {
-          action = "submap manage";
-          repeat = false;
-        };
-        "submap[manage],Escape" = "submap reset";
-        "submap[manage],Return" = "submap reset";
-        "submap[manage],Mod+M" = "submap reset";
-        "submap[manage],H" = "window-modify-primary-extent -0.05";
-        "submap[manage],L" = "window-modify-primary-extent +0.05";
-        "submap[manage],K" = "window-modify-secondary-extent -0.05";
-        "submap[manage],J" = "window-modify-secondary-extent +0.05";
-        "submap[manage],Left" = "window-modify-primary-extent -0.05";
-        "submap[manage],Right" = "window-modify-primary-extent +0.05";
-        "submap[manage],Up" = "window-modify-secondary-extent -0.05";
-        "submap[manage],Down" = "window-modify-secondary-extent +0.05";
-        "submap[manage],Shift+H" = "column-move-to-output-left";
-        "submap[manage],Shift+L" = "column-move-to-output-right";
-        "submap[manage],Shift+K" = "column-move-to-output-up";
-        "submap[manage],Shift+J" = "column-move-to-output-down";
-        "submap[manage],1" = {
-          action = "workspace-set-layout scrolling";
-          submap = "reset";
-        };
-        "submap[manage],2" = {
-          action = "workspace-set-layout dwindle";
-          submap = "reset";
-        };
-        "submap[manage],3" = {
-          action = "workspace-set-layout master";
-          submap = "reset";
-        };
-        "submap[manage],4" = {
-          action = "workspace-set-layout stacking";
-          submap = "reset";
-        };
-        "submap[manage],S" = "layout-toggle-split";
-        "submap[manage],BracketLeft" = "layout-master-count-decrease";
-        "submap[manage],BracketRight" = "layout-master-count-increase";
-        "submap[manage],C" = {
-          action = "column-center";
-          submap = "reset";
-        };
-        "submap[manage],P" = {
-          action = "window-toggle-pinned";
-          submap = "reset";
-        };
-
-        # Screenshots — routed through Noctalia (Umbriel has no built-in
-        # screenshot action; shell.screenshot already targets ~/Pictures/Screenshots)
-        "Print" = {
-          action = "spawn noctalia msg screenshot-region";
-          repeat = false;
-        };
-        "Ctrl+Print" = {
-          action = "spawn noctalia msg screenshot-fullscreen";
-          repeat = false;
-        };
-        "Alt+Print" = {
-          action = "spawn noctalia msg screenshot-window";
-          repeat = false;
-        };
-        "Mod+Alt+S" = {
-          action = "spawn noctalia msg screenshot-region";
-          repeat = false;
-        };
-
-        # Screen recording (Noctalia's screen_recorder plugin)
-        "Mod+Alt+R" = {
-          action = "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle focused";
-          repeat = false;
-        };
-        "Mod+Alt+Shift+R" = {
-          action = "spawn noctalia msg plugin noctalia/screen_recorder:service all toggle region";
-          repeat = false;
-        };
-
-        # Colour picker (hyprpicker on Umbriel, niri native on niri)
-        "Mod+Alt+C" = {
-          action = "spawn ${config.my.scripts.pickColor}/bin/pick-color";
-          repeat = false;
-        };
-
-        # Session + lock + keep-awake
-        "Mod+Shift+E" = {
-          action = "session-quit";
-          repeat = false;
-        };
-        "Mod+Shift+P" = {
-          action = "dpms-off";
-          repeat = false;
-        };
-        "Mod+Shift+Escape" = {
-          action = "shortcuts-inhibit-toggle";
-          allow_when_inhibited = true;
-          repeat = false;
-        };
-        "Super+Alt+L" = {
-          action = "spawn noctalia msg session lock";
-          repeat = false;
-        };
-        "Mod+Alt+I" = {
-          action = "spawn ${config.my.scripts.keepawake}/bin/keepawake --toggle";
-          repeat = false;
-        };
-
-        # Media + brightness keys (allowed while locked, same utilities as niri)
-        "XF86AudioRaiseVolume" = {
-          action = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+";
-          allow_when_locked = true;
-        };
-        "XF86AudioLowerVolume" = {
-          action = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
-          allow_when_locked = true;
-        };
-        "XF86AudioMute" = {
-          action = "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-          allow_when_locked = true;
-          repeat = false;
-        };
-        "XF86AudioMicMute" = {
-          action = "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
-          allow_when_locked = true;
-          repeat = false;
-        };
-        "XF86AudioPlay" = {
-          action = "spawn playerctl play-pause";
-          allow_when_locked = true;
-          repeat = false;
-        };
-        "XF86AudioNext" = {
-          action = "spawn playerctl next";
-          allow_when_locked = true;
-        };
-        "XF86AudioPrev" = {
-          action = "spawn playerctl previous";
-          allow_when_locked = true;
-        };
-        "XF86MonBrightnessUp" = {
-          action = "spawn brightnessctl s 5%+";
-          allow_when_locked = true;
-        };
-        "XF86MonBrightnessDown" = {
-          action = "spawn brightnessctl s 5%-";
-          allow_when_locked = true;
-        };
-      };
+      # Generated from `bindEntries` above (single source of truth shared with
+      # `keybinds-menu`). Defining [keybinds] replaces Umbriel's built-in set.
+      keybinds = lib.foldl' (acc: entry: acc // entry.binds) { } bindEntries;
     };
   };
   xdg.configFile."umbriel/config.toml".force = true;
