@@ -2,6 +2,7 @@
 # and Typora theme.
 {
   config,
+  inputs,
   pkgs,
   ...
 }:
@@ -20,6 +21,13 @@
 
   programs.noctalia = {
     enable = true;
+    # Runtime binaries needed by Noctalia plugins, wrapped onto Noctalia's PATH
+    # without polluting global home.packages (gpu-screen-recorder itself comes
+    # from programs.gpu-screen-recorder in profiles/desktop.nix for its setcap
+    # KMS wrapper).
+    extraPackages = [
+      pkgs.slurp
+    ];
     # Run Noctalia as a systemd user unit (PartOf/WantedBy=wayland.systemd.target,
     # Restart=on-failure) instead of letting the compositor spawn it. Two reasons:
     #   1. `nixos-rebuild switch` doesn't kill the running noctalia; without
@@ -278,40 +286,42 @@
       };
 
       # Screen recording (Super+Alt+R / Super+Alt+Shift+R) through Noctalia's
-      # OFFICIAL screen_recorder plugin rather than a hand-rolled
-      # gpu-screen-recorder / wf-recorder toggle script. The plugin runs a
-      # headless service for the whole session that owns the recorder
-      # process. It provides start/stop toggling, a "Recording saved"
-      # notification carrying the file path, the bar indicator above, and a
-      # control-center tile. The binds below drive it through
-      # `noctalia msg plugin noctalia/screen_recorder:service all toggle <source>`.
-      # The recorder itself, plus the setcap KMS helper it needs, comes from
-      # programs.gpu-screen-recorder in profiles/desktop.nix. slurp (region
-      # picker) is in home.packages.
+      # official screen_recorder plugin, Umbriel layout indicator through
+      # noctalia/umbriel-companion, and live dictation overlay through
+      # gabedunn/voxtype.
       #
-      # NOT Nix-pinned: plugin code comes from the built-in `official` git
-      # source (github.com/noctalia-dev/official-plugins). Noctalia clones it
-      # into ~/.local/state/noctalia/plugins on first enable and keeps it
-      # updated (plugins.auto_update, default "all"). That is the same model
-      # as the community theme templates above. Plugins whose newer version
-      # needs a plugin API this Noctalia lacks are held back automatically,
-      # so a noctalia bump and a plugin update can't drift into
-      # incompatibility.
+      # Nix-pinned via flake inputs (`noctalia-official-plugins` +
+      # `noctalia-community-plugins`, flake = false) and mounted as read-only
+      # `kind = "path"` sources with `auto_update = "none"`. Benefits:
+      #   - Reproducible versions tracked in flake.lock (bumped by `os-update`)
+      #   - Available on offline first-boot with no runtime git clone
+      #   - Visible to build-time `noctalia config validate` in the sandbox
       #
-      # Same base-vs-override rule as theme.templates. Toggling the plugin
-      # off in Settings -> Plugins writes `[plugins].enabled` to
-      # ~/.local/state/noctalia/settings.toml, and that wins over this list.
-      #
-      # gabedunn/voxtype comes from the built-in `community` source
-      # (github.com/noctalia-dev/community-plugins), same unpinned model. It
-      # reads voxtype's state file (`state_file = "auto"` in services.voxtype)
-      # and runs `voxtype` / `voxtype-audio-bridge`, which are on the shell
-      # unit's PATH via /etc/profiles/per-user.
-      plugins.enabled = [
-        "noctalia/screen_recorder"
-        "noctalia/umbriel-companion"
-        "gabedunn/voxtype"
-      ];
+      # Same base-vs-override rule as theme.templates: toggling a plugin in
+      # Settings -> Plugins writes `[plugins].enabled` to
+      # ~/.local/state/noctalia/settings.toml, which wins over this list.
+      plugins = {
+        auto_update = "none";
+        source = [
+          {
+            name = "official";
+            kind = "path";
+            location = "${inputs.noctalia-official-plugins}";
+            enabled = true;
+          }
+          {
+            name = "community";
+            kind = "path";
+            location = "${inputs.noctalia-community-plugins}";
+            enabled = true;
+          }
+        ];
+        enabled = [
+          "noctalia/screen_recorder"
+          "noctalia/umbriel-companion"
+          "gabedunn/voxtype"
+        ];
+      };
 
       # Plugin-level settings for the recorder. Key names come from the
       # plugin's plugin.toml manifest, not the docs. Unset keys keep the

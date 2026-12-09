@@ -241,6 +241,22 @@
         "type": "github"
       }
     },
+    "noctalia-community-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796824289,
+        "narHash": "sha256-Is0ElNKQkvygxN1/VIVWTT3MoIQhKs1BVNVXAHeI86U=",
+        "owner": "noctalia-dev",
+        "repo": "community-plugins",
+        "rev": "87bc6144cbdc8c71246d1d998986bf0c7f93342a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "community-plugins",
+        "type": "github"
+      }
+    },
     "noctalia-greeter": {
       "inputs": {
         "nixpkgs": [
@@ -258,6 +274,22 @@
       "original": {
         "owner": "noctalia-dev",
         "repo": "noctalia-greeter",
+        "type": "github"
+      }
+    },
+    "noctalia-official-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796351611,
+        "narHash": "sha256-W8zVMxjtiAtZa7gPaQN6G02Fa13WGvVIZAEV3OTlXCE=",
+        "owner": "noctalia-dev",
+        "repo": "official-plugins",
+        "rev": "b5d3e2d73b66e70e13474284592aa88bbc2a51d7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "official-plugins",
         "type": "github"
       }
     },
@@ -323,7 +355,9 @@
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
         "noctalia": "noctalia",
+        "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-greeter": "noctalia-greeter",
+        "noctalia-official-plugins": "noctalia-official-plugins",
         "umbriel": "umbriel"
       }
     },
