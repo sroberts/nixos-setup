@@ -78,74 +78,8 @@ in
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # PINNED to the 6.18 LTS series — deliberately NOT linuxPackages_latest,
-  # and spelled linuxPackages_6_18 rather than linuxPackages so a change of
-  # nixpkgs' default kernel can't move it either.
-  #
-  # History: linuxPackages_latest hands you whatever major kernel nixpkgs
-  # ships at the moment you update, unreviewed. On 2026-10-27 that silently
-  # moved this machine 7.2.10 -> 7.3.0 as part of a routine input bump, and
-  # the first suspend-then-hibernate escalation on 7.3.0 froze the machine
-  # hard after `PM: hibernation: hibernation entry` — power-cycled, next boot
-  # cold. 7.2.10 had hibernated that morning, so it was pinned to 7.2 (PR
-  # #112) until nixpkgs removed 7.2 at end of life (2026-11).
-  #
-  # Why 6.18 LTS and not 7.3.x (researched 2026-11-20):
-  #   - None of the 7.3.1-7.3.5 stable changelogs touches the hibernation
-  #     core or amdgpu's S4 paths, so 7.3.5 should be assumed to hang like
-  #     7.3.0 did. regzbot tracks no matching 7.3 regression.
-  #   - 6.18's kernel/power/hibernate.c has been unchanged since Nov 2025; it
-  #     predates the 7.2/7.3 image-preallocation reorder and the deadlock fix
-  #     layered on top of it.
-  #   - It carries the TTM swapout fix behind post-hibernate hard lockups on
-  #     AMD APUs (drm/amd#5387): broken only in 6.18.57-58, fixed in 6.18.59.
-  #   - Reports of hibernate working on 6.18 with Framework 13 7840U, and in
-  #     nixpkgs#413932 ("fixed on 6.18.8").
-  #   - LTS: no end-of-life removal breaking a flake update for years.
-  #
-  # If 6.18 hangs at hibernation entry too, suspect the amdgpu-with-a-
-  # compositor intermittent S4 hang (pop-os/pop#4085, Phoenix 780M on
-  # 7.0/7.1: fails only with a KMS client running) or the Wi-Fi/Bluetooth
-  # drivers (unloading them pre-hibernate fixed it for several people in
-  # nixpkgs#413932), not the kernel version. Test by hibernating from a TTY.
-  #
-  # This box hibernates on a 15-minute idle escalation, so a broken hibernate
-  # path does not announce itself until you walk away — which is exactly how
-  # it bit us. Treat a kernel move as a change to TEST (`systemctl
-  # hibernate`, then a suspend-then-hibernate), not a free ride on
-  # `nix flake update`.
-  #
-  # 6.12+ floor for Ryzen 7040.
-  #
-  # framework-laptop-kmod is patched here to emit a module-signing
-  # certificate. nixpkgs now builds kernel modules with `cmd_sign` pointing at
-  # `kmodigest` (pkgs/os-specific/linux/kernel/common-flags.nix), and
-  # aggregateModules concatenates one `<module>.ko.cer` per OUT-OF-TREE module
-  # into modules.cer (pkgs/os-specific/linux/kmod/aggregator.nix). Modules
-  # whose package hand-rolls an installPhase — rather than running
-  # `make modules_install`, which is what triggers Kbuild's signing step —
-  # never produce that .cer, so the whole linux-<ver>-modules build dies with:
-  #
-  #   cat: extra/framework_laptop.ko.cer: No such file or directory
-  #
-  # Upstream bug, not ours: nixpkgs#575192, with the real fix (a
-  # kernelModuleInstallHook) in flight as nixpkgs#578004 — open, unmerged as
-  # of 2026-10-27. tuxedo-drivers is broken the same way (nixpkgs#576266).
-  # Running kmodigest by hand produces the .cer the aggregator wants; drop
-  # this whole block once #578004 lands.
-  boot.kernelPackages = pkgs.linuxPackages_6_18.extend (
-    _kfinal: kprev: {
-      framework-laptop-kmod = kprev.framework-laptop-kmod.overrideAttrs (_old: {
-        installPhase = ''
-          runHook preInstall
-          ${lib.getExe pkgs.kmodigest} framework_laptop.ko
-          install -D -t $out/lib/modules/${kprev.kernel.modDirVersion}/extra \
-            framework_laptop.ko framework_laptop.ko.cer
-          runHook postInstall
-        '';
-      });
-    }
-  );
+  # Kernel selection is host-specific (e.g. hosts/sjr-fw13 pins 6.18 LTS for
+  # AMD S4 hibernation stability and patches framework-laptop-kmod).
 
   # FAT32 doesn't support Unix perms, so the ESP defaults to world-readable.
   # bootctl writes a kernel random-seed file in /boot/loader and (correctly)
@@ -217,12 +151,13 @@ in
   # };
 
   ############################################################
-  # Framework 13 AMD power & firmware
+  # Desktop power & firmware (hardware-specific overrides live in hosts/)
   ############################################################
 
   services.fwupd.enable = true;
-  services.power-profiles-daemon.enable = true; # NOT tlp on Ryzen 7040
-  services.tlp.enable = false;
+  # Default power-profile backend for Noctalia's power widget; hosts that need
+  # a different daemon (or explicit tlp disable) override in hosts/<name>/.
+  services.power-profiles-daemon.enable = lib.mkDefault true;
   services.fstrim.enable = true;
   # Noctalia's battery widget (and any UPower consumer) needs the daemon
   # registered on the system bus; without it the shell logs
@@ -359,32 +294,8 @@ in
   networking.firewall.allowedUDPPorts = [ 5353 ];
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
-  # Goodix fingerprint reader. fprintd runs the daemon; the PAM hooks
-  # below let it stand in for a password. Enroll once with `fprintd-enroll`
-  # before the integrations are useful.
-  services.fprintd.enable = true;
-  security.pam.services = {
-    sudo.fprintAuth = true; # sudo prompt (Ctrl+C at the finger prompt → password)
-    su.fprintAuth = true; # su to another user
-    polkit-1.fprintAuth = true; # GUI privilege prompts (Noctalia's polkit agent)
-    # `login` is deliberately password-only. Noctalia v5's lock screen drives
-    # the reader itself over fprintd's D-Bus API (FingerprintAuthenticator),
-    # and only sends the *typed password* through PAM, hardcoded to the
-    # `login` service (src/shell/lockscreen/lock_screen.cpp). With
-    # pam_fprintd at the top of `login`, a typed password stalled behind a
-    # second "place your finger" wait (up to fprintd's 30s timeout x 3
-    # tries) before pam_unix ever saw it — the "needs the finger even though
-    # I typed the password" flakiness. Upstream's own comment there says to
-    # strip pam_fprintd from `login` for exactly this reason.
-    #
-    # greetd's stack is just `substack login` (the greeter module renders
-    # it that way, so a greetd.fprintAuth here is a no-op), which makes the
-    # noctalia-greeter password-only too. That is intended: the greeter is
-    # where pam_gnome_keyring unlocks the keyring, and it can only do that
-    # with a password — a fingerprint login leaves the keyring locked.
-    # Re-verify touch-to-unlock on the lock screen after any Noctalia bump.
-    login.fprintAuth = false;
-  };
+  # Fingerprint hardware (fprintd + PAM hooks) is host-specific — see
+  # hosts/sjr-fw13/default.nix.
 
   ############################################################
   # niri + umbriel + greetd (noctalia-greeter) login
@@ -585,20 +496,8 @@ in
 
   services.ollama = {
     enable = true;
-    # Radeon 840M iGPU (Ryzen AI 5 340); switch to pkgs.ollama (cpu) or
-    # pkgs.ollama-vulkan if rocm crashes.
-    package = pkgs.ollama-rocm;
-    # The 840M reports gfx1152, which ollama-rocm has no rocBLAS kernels
-    # for, so without this Ollama logs "dropping ROCm device — no rocblas
-    # support for gfx target" and runs everything on the CPU. 11.5.0 maps
-    # it to gfx1150 (Strix Point), the nearest supported RDNA 3.5 target.
-    # Check with `journalctl -u ollama | grep "inference compute"` (want
-    # library=ROCm, not cpu) and `ollama ps` (want GPU, not CPU).
-    rocmOverrideGfx = "11.5.0";
-    # Even once the 840M is recognised, Ollama skips integrated GPUs unless
-    # told otherwise ("dropping integrated GPU; to enable, set
-    # OLLAMA_IGPU_ENABLE=1").
-    environmentVariables.OLLAMA_IGPU_ENABLE = "1";
+    # GPU backend (ollama-rocm, rocmOverrideGfx, OLLAMA_IGPU_ENABLE) is
+    # hardware-specific and declared per-host (see hosts/sjr-fw13/default.nix).
     # Keep a loaded model resident for a day instead of Ollama's 5 minutes,
     # as Hermes' Ollama guide recommends: Hermes' ~20 GB model otherwise
     # unloads between sessions and every new one waits for the reload.
@@ -703,11 +602,6 @@ in
     zoom-us
 
     cryptsetup # handy for inspecting/managing the LUKS volume post-install
-    # Framework EC monitor/control TUI: fan curves, battery charge limit,
-    # thermals, keyboard backlight. Talks to the embedded controller directly,
-    # so it needs root — run `sudo framework-tool-tui`. System-wide rather than
-    # in home.packages for that reason.
-    framework-tool-tui
     # The backup service brings its own restic; this is for driving the repo
     # by hand — `restic snapshots`, and `restic mount` to browse snapshots as
     # directories. Both need `--repo /mnt/backup/restic/<host>` and the
