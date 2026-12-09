@@ -184,12 +184,13 @@ let
     # ── Overviews & Layouts ─────────────────────────────────────────────────
     {
       title = "Workspace overview";
-      keys = "Super+O / top-left hot corner";
+      keys = "Super+O / 4-finger ↑ / top-left corner";
       category = "Overview";
       binds."Mod+O" = noRepeat "overview-toggle";
     }
     {
       title = "Live window spread";
+      keys = "Super+Alt+O / 4-finger ↓";
       category = "Overview";
       binds."Mod+Alt+O" = noRepeat "overview-toggle spread";
     }
@@ -442,7 +443,7 @@ let
     # ── Workspaces & Monitors ───────────────────────────────────────────────
     {
       title = "Next / previous workspace";
-      keys = "Super+J / K (U/I, PgDn/PgUp, Wheel)";
+      keys = "Super+J / K (U/I, PgDn/PgUp, Wheel, 3-finger ↑/↓)";
       category = "Workspaces";
       binds = {
         "Mod+J" = "workspace-next";
@@ -704,7 +705,53 @@ in
         tap = true;
         natural_scroll = true;
         disable_while_typing = true;
+        # Undocked laptop ergonomics: 3-finger vertical swipes move between
+        # workspaces (horizontal disabled to prevent accidental triggers),
+        # 4-finger up opens workspace overview, 4-finger down opens live spread.
+        gestures = {
+          three_finger = {
+            up = "workspaces";
+            down = "workspaces";
+            left = "none";
+            right = "none";
+          };
+          four_finger = {
+            up = "overview";
+            down = "overview_spread";
+            left = "none";
+            right = "none";
+          };
+        };
       };
+
+      # Pressing the current workspace's numeric shortcut (e.g. Super+1 while
+      # already on workspace 1) toggles back to the previously active workspace.
+      workspaces.back_and_forth = true;
+
+      # Persistent named workspaces (portable across docked/undocked monitor
+      # setups because `output` is left unset):
+      #   1. work  — inherits per-output default layout (scrolling on Dell, dwindle on laptop)
+      #   2. comms — dwindle tiling for chat/music even on the 32" Dell
+      #   3. notes — scrolling ribbon for side-by-side writing and reference
+      workspace = [
+        {
+          name = "work";
+          order = 1;
+          persistent = true;
+        }
+        {
+          name = "comms";
+          order = 2;
+          persistent = true;
+          layout.mode = "dwindle";
+        }
+        {
+          name = "notes";
+          order = 3;
+          persistent = true;
+          layout.mode = "scrolling";
+        }
+      ];
 
       # Monitor layout matching niri above (make + model + serial, matching
       # `umbriel outputs` Config name). Unlike niri, Umbriel defaults `scale`
