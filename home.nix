@@ -5158,15 +5158,11 @@ in
     # (Super+Alt+Shift+R). The noctalia/screen_recorder plugin shells out to
     # `slurp` on PATH.
     slurp
-    matugen
     cava
     xwayland-satellite
 
-    # Needed for Noctalia's GTK theming pipeline:
-    # - python3 runs Scripts/python/src/theming/gtk-refresh.py (postProcess hook)
-    # - glib provides gsettings, which the script calls to push color-scheme
-    #   and gtk-theme into org.gnome.desktop.interface so GTK3/4 apps reload.
-    python3
+    # Provides `gsettings` for Noctalia v5's builtin gtk/apply.sh hook to push
+    # gtk-theme (adw-gtk3 / adw-gtk3-dark) into org.gnome.desktop.interface.
     glib
 
     # AI CLIs — Option B (hourly-updated flake). For Option A, delete the next
@@ -5526,7 +5522,7 @@ in
   };
 
   # GTK theming. adw-gtk3-dark is a libadwaita-style GTK3 port — it's
-  # exactly what Noctalia's gtk-refresh.py expects to switch to (script
+  # exactly what Noctalia's gtk/apply.sh expects to switch to (the script
   # hardcodes "adw-gtk3" / "adw-gtk3-dark" as the target via gsettings).
   # Noctalia's gtk3/gtk4 templates write ~/.config/gtk-{3,4}.0/noctalia.css on
   # each wallpaper change; the @import in our managed gtk.css pulls those
