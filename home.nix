@@ -2532,7 +2532,7 @@ let
   #            repo for the Outpost apps that are public. Private repos can't
   #            be fetched without a token, so their icons are vendored under
   #            assets/webapps/; apps with no icon of their own use a generic
-  #            Papirus one (the GTK icon theme below).
+  #            Adwaita one (the desktop icon theme below).
   #   actions — optional right-click shortcuts (name → path on the same host).
   #            They always open a new window (`webapp-launch --new`), since
   #            focusing the open one would drop the action's view.
@@ -2608,7 +2608,7 @@ let
       name = "Outpost";
       tailnetHost = "outpost";
       path = "/";
-      icon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/preferences-system-network.svg";
+      icon = "${pkgs.adwaita-icon-theme}/share/icons/Adwaita/scalable/places/network-server.svg";
     };
     yarr = {
       name = "yarr!";
@@ -2652,7 +2652,7 @@ let
       name = "Dossier";
       tailnetHost = "dossier";
       path = "/";
-      icon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/accessories-notes.svg";
+      icon = "${pkgs.adwaita-icon-theme}/share/icons/Adwaita/scalable/mimetypes/x-office-document.svg";
     };
     soft-serve = {
       name = "Soft Serve";
@@ -3167,6 +3167,9 @@ in
     # Umbriel's home-manager module (`programs.umbriel.*`), installed
     # side-by-side with niri.
     inputs.umbriel.homeModules.default
+    # Luciole's home-manager module (`programs.luciole.*`), Noctalia's native
+    # Wayland file manager (replaces Nautilus).
+    inputs.luciole.homeModules.default
     # Prebuilt nix-index database + comma; configured under "Shell +
     # integrations" below (programs.nix-index / programs.nix-index-database).
     inputs.nix-index-database.homeModules.default
@@ -3430,8 +3433,11 @@ in
             #              and `cmp -s` short-circuits without touching the
             #              symlink; only ~/.config/umbriel/noctalia.toml is
             #              written.
+            #   luciole  — writes ~/.config/luciole/colors.toml directly with no
+            #              post_hook, so it never touches config.toml.
             "btop"
             "ghostty"
+            "luciole"
             "niri"
             "umbriel"
           ];
@@ -3867,12 +3873,11 @@ in
         ];
       };
       "Mod+Shift+N" = {
-        _props.hotkey-overlay-title = "Files (Nautilus)";
+        _props.hotkey-overlay-title = "Files (Luciole)";
         spawn = [
           "${launchOrFocus}/bin/launch-or-focus"
-          "^org\\.gnome\\.nautilus$"
-          "nautilus"
-          "--new-window"
+          "^dev\\.noctalia\\.luciole$"
+          "luciole"
         ];
       };
       # A for Agent: Super+Shift+H is taken by focus-monitor-left. Native
@@ -4538,7 +4543,7 @@ in
           repeat = false;
         };
         "Mod+Shift+N" = {
-          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^org\\.gnome\\.nautilus$' nautilus --new-window";
+          action = "spawn ${launchOrFocus}/bin/launch-or-focus '^dev\\.noctalia\\.luciole$' luciole";
           repeat = false;
         };
         "Mod+Shift+A" = {
@@ -4903,6 +4908,13 @@ in
     };
   };
   xdg.configFile."umbriel/config.toml".force = true;
+
+  # Luciole — Noctalia's native Wayland file manager (replaces Nautilus).
+  # Uses built-in defaults (GUI tweaks save to ~/.config/luciole/settings.toml
+  # and never collide with declarative config.toml; terminal falls back to
+  # $TERMINAL = "ghostty"; palette comes from Noctalia's `luciole` template at
+  # ~/.config/luciole/colors.toml).
+  programs.luciole.enable = true;
 
   # The idle escalation is driven entirely by Noctalia's own idle manager,
   # configured declaratively via programs.noctalia.settings.idle.behavior above:
@@ -5528,8 +5540,8 @@ in
       package = pkgs.adw-gtk3;
     };
     iconTheme = {
-      name = "Papirus-Dark";
-      package = pkgs.papirus-icon-theme;
+      name = "Adwaita";
+      package = pkgs.adwaita-icon-theme;
     };
     cursorTheme = {
       name = "Adwaita";
@@ -6109,6 +6121,8 @@ in
       # Claude Code's URL handler (claude-cli://...) — preserved from the
       # runtime mimeapps.list so `claude` URL launches still work.
       "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+      # Default file manager (`xdg-open <dir>`, browser "Show in folder").
+      "inode/directory" = "dev.noctalia.luciole.desktop";
     };
   };
 

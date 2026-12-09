@@ -449,10 +449,36 @@ in
 
   xdg.portal = {
     enable = true;
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-gtk
-      xdg-desktop-portal-gnome
-    ];
+    extraPortals =
+      (with pkgs; [
+        xdg-desktop-portal-gtk
+        xdg-desktop-portal-gnome
+      ])
+      ++ [
+        # Registers luciole.portal + org.freedesktop.impl.portal.desktop.luciole
+        # so both Umbriel (whose umbriel-portals.conf already prefers
+        # `FileChooser=luciole;gtk`) and niri below use Luciole's file chooser
+        # instead of GTK's.
+        inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
+      ];
+    # Override niri's bundled niri-portals.conf to route FileChooser through
+    # Luciole while keeping niri's existing portal defaults intact.
+    config.niri = {
+      default = [
+        "gnome"
+        "gtk"
+      ];
+      "org.freedesktop.impl.portal.Access" = [ "gtk" ];
+      "org.freedesktop.impl.portal.Notification" = [ "gtk" ];
+      "org.freedesktop.impl.portal.Secret" = [
+        "oo7-portal"
+        "gnome-keyring"
+      ];
+      "org.freedesktop.impl.portal.FileChooser" = [
+        "luciole"
+        "gtk"
+      ];
+    };
   };
 
   # Screen recording backend for Noctalia's official `noctalia/screen_recorder`
@@ -483,11 +509,11 @@ in
   services.accounts-daemon.enable = true;
   programs.dconf.enable = true;
 
-  # gvfs — the GNOME virtual filesystem daemon. Nautilus (in
-  # environment.systemPackages) degrades quietly without it: no Trash, no
-  # network mounts (SMB/SFTP), no MTP for phones. Nothing errors, the
-  # features are simply absent from the UI, so this is easy to miss.
+  # gvfs + udisks2 — required at the system level for Luciole's Trash,
+  # thumbnails, remote mounts (SFTP/SMB/WebDAV), and removable-drive mounting
+  # in the sidebar. Without them those features degrade quietly.
   services.gvfs.enable = true;
+  services.udisks2.enable = true;
 
   ############################################################
   # Non-Nix dynamic binaries (mise / pre-built toolchains)
@@ -666,7 +692,6 @@ in
     chromium
     discord
     firefox
-    nautilus
     obsidian
     lmstudio
     rpi-imager
