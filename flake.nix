@@ -68,6 +68,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Pinned Noctalia plugin repositories (flake = false). Mounted read-only
+    # via `programs.noctalia.settings.plugins.source` (`kind = "path"`) with
+    # `auto_update = "none"`, so plugins are offline-safe, tracked in
+    # flake.lock, and visible to build-time `noctalia config validate`.
+    noctalia-official-plugins = {
+      url = "github:noctalia-dev/official-plugins";
+      flake = false;
+    };
+    noctalia-community-plugins = {
+      url = "github:noctalia-dev/community-plugins";
+      flake = false;
+    };
+
     # noctalia-greeter — greetd greeter that mirrors Noctalia Shell's look.
     # Tracks main (no tagged releases yet). Bump with `nix flake update
     # noctalia-greeter`.
