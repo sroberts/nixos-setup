@@ -3130,6 +3130,25 @@ let
     '';
   };
 
+  # Generalized single-line status bar for AI coding CLIs (Claude Code +
+  # Antigravity CLI `agy`, plus any future agent emitting a compatible JSON
+  # payload on stdin). Installed on PATH as `agent-statusline` so both CLIs
+  # share one shellcheck-verified script with pinned core/jq/git/curl deps,
+  # live Noctalia Material You theming, and matching segment layout.
+  agentStatusline = pkgs.writeShellApplication {
+    name = "agent-statusline";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.gnused
+      pkgs.gnugrep
+      pkgs.gawk
+      pkgs.coreutils
+      pkgs.git
+      pkgs.curl
+    ];
+    text = builtins.readFile ./assets/agent-statusline/statusline.sh;
+  };
+
 in
 {
   home.username = "sroberts";
@@ -5173,6 +5192,10 @@ in
     # unpinned binary in ~/.local/bin.
     antigravity-cli
 
+    # Shared status line for Claude Code + Antigravity CLI (`agent-statusline`,
+    # wired into both CLIs' settings.json by home.activation.agentStatusline).
+    agentStatusline
+
     # ogulcancelik/herdr — terminal workspace manager for AI coding agents
     # (panes, sessions that survive detach). Tag-pinned in flake.nix to
     # match the herdr server version; bump by editing the tag there.
@@ -5921,48 +5944,55 @@ in
     '';
   };
 
-  # Claude Code status line — vendored from
-  # github.com/daniel3303/ClaudeCodeStatusLine (v1.4.4), patched so its
-  # colours come from Noctalia's live palette instead of being hardcoded.
+  # Shared agent CLI status line — wires the single `agent-statusline` command
+  # (built from ./assets/agent-statusline/statusline.sh in the `let` block and
+  # installed on PATH via home.packages) into both Claude Code and Antigravity
+  # CLI (`agy`).
   #
-  # Vendored rather than fetched because it carries local edits; the upstream
-  # version string is kept in the file so a future bump is a visible diff.
-  #
-  # Heads-up on what it does at runtime: it reads your Claude OAuth token
-  # (env var, macOS Keychain, or ~/.claude/.credentials.json) and calls
-  # api.anthropic.com/api/oauth/usage to render the 5h/7d usage bars, and it
-  # polls the GitHub releases API to check for newer versions of itself. Both
-  # are upstream behaviour, not something added here.
-  #
-  # settings.json is NOT owned by home-manager: Claude Code writes to it at
-  # runtime (plugins, marketplaces, permissions). So the hook merges just the
-  # statusLine key with jq and leaves everything else untouched — same
+  # Both CLIs write to their own settings.json at runtime (plugins,
+  # permissions, model selection, marketplaces), so home-manager cannot own
+  # either file as a read-only store symlink. Instead, this hook merges just
+  # the `statusLine` key with jq and leaves everything else untouched — same
   # reasoning as btop.conf below.
-  home.activation.claudeStatusline = {
+  #
+  # Heads-up on runtime network calls: when invoked by Claude Code, the script
+  # still reads the Claude OAuth token (env var, macOS Keychain, or
+  # ~/.claude/.credentials.json) and calls api.anthropic.com/api/oauth/usage
+  # (cached 60s) to render the 5h/7d/extra usage segments. Antigravity uses
+  # stdin telemetry only (no outbound network calls).
+  home.activation.agentStatusline = {
     after = [ "writeBoundary" ];
     before = [ ];
     data = ''
-      DEST="$HOME/.claude/statusline/statusline.sh"
-      ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$DEST")"
-      ${pkgs.coreutils}/bin/install -m 0755 \
-        ${./assets/claude/statusline.sh} "$DEST"
-
-      SETTINGS="$HOME/.claude/settings.json"
-      WANT='{"type":"command","command":"~/.claude/statusline/statusline.sh"}'
-      if [ -f "$SETTINGS" ]; then
-        TMP=$(${pkgs.coreutils}/bin/mktemp)
-        if ${pkgs.jq}/bin/jq --argjson sl "$WANT" '.statusLine = $sl' \
-             "$SETTINGS" > "$TMP" 2>/dev/null; then
-          ${pkgs.coreutils}/bin/mv "$TMP" "$SETTINGS"
+      merge_statusline() {
+        local settings="$1"
+        local want="$2"
+        if [ -f "$settings" ]; then
+          local tmp
+          tmp=$(${pkgs.coreutils}/bin/mktemp)
+          if ${pkgs.jq}/bin/jq --argjson sl "$want" '.statusLine = $sl' \
+               "$settings" > "$tmp" 2>/dev/null; then
+            ${pkgs.coreutils}/bin/mv "$tmp" "$settings"
+          else
+            # Malformed settings.json (hand-edited mid-save?) — leave it alone
+            # rather than overwrite something we failed to parse.
+            ${pkgs.coreutils}/bin/rm -f "$tmp"
+          fi
         else
-          # Malformed settings.json (hand-edited mid-save?) — leave it alone
-          # rather than overwrite something we failed to parse.
-          ${pkgs.coreutils}/bin/rm -f "$TMP"
+          ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$settings")"
+          printf '{"statusLine":%s}\n' "$want" > "$settings"
         fi
-      else
-        ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$SETTINGS")"
-        echo "{\"statusLine\":$WANT}" > "$SETTINGS"
-      fi
+      }
+
+      merge_statusline "$HOME/.claude/settings.json" \
+        '{"type":"command","command":"agent-statusline"}'
+
+      merge_statusline "$HOME/.gemini/antigravity-cli/settings.json" \
+        '{"type":"command","command":"agent-statusline","enabled":true,"stack_with_default":false}'
+
+      # Clean up the old per-Claude copied script now superseded by PATH `agent-statusline`.
+      ${pkgs.coreutils}/bin/rm -f "$HOME/.claude/statusline/statusline.sh"
+      ${pkgs.coreutils}/bin/rmdir "$HOME/.claude/statusline" 2>/dev/null || true
     '';
   };
 
