@@ -271,68 +271,6 @@ let
     '';
   };
 
-  # Screen colour picker, bound to Mod+Alt+C in both niri and Umbriel (Omarchy
-  # ships the same idea on hyprpicker).
-  #
-  # - On niri: uses niri's built-in `niri msg --json pick-color`, which hands
-  #   the pointer to the compositor with no overlay of its own. `--json` avoids
-  #   scraping human output; `{"rgb":[r,g,b]}` carries 0.0–1.0 floats, or
-  #   literally `null` on Escape cancel.
-  # - On Umbriel (no native pick-color IPC): falls back to hyprpicker (wlroots
-  #   wlr-screencopy + layer-shell), printing #rrggbb on stdout or exiting empty
-  #   on Escape/right-click cancel.
-  #
-  # Both paths normalize to lowercase `#rrggbb`, copy to the clipboard, post
-  # the same notification, and exit 0 silently on cancel. Both compositor
-  # binaries come from osConfig so IPC clients stay in lockstep with the
-  # running compositor.
-  pickColor = pkgs.writeShellApplication {
-    name = "pick-color";
-    runtimeInputs = [
-      osConfig.programs.niri.package
-      osConfig.programs.umbriel.package
-      pkgs.hyprpicker
-      pkgs.jq
-      pkgs.wl-clipboard
-      pkgs.libnotify
-      pkgs.coreutils
-    ];
-    text = ''
-      ${compositorDetectFn}
-
-      case "$(active_compositor)" in
-        niri)
-          json=$(niri msg --json pick-color)
-
-          if [ "$json" = "null" ]; then
-            exit 0
-          fi
-
-          # One jq pass emits "r g b" as 0–255 integers.
-          read -r r g b < <(
-            jq -r '.rgb | map(if . < 0 then 0 elif . > 1 then 1 else . end * 255 | round) | @sh' <<<"$json"
-          )
-
-          hex=$(printf '#%02x%02x%02x' "$r" "$g" "$b")
-          ;;
-        *)
-          picked=$(hyprpicker --no-fancy --format=hex 2>/dev/null || true)
-          [ -n "$picked" ] || exit 0
-          hex=$(printf '%s' "$picked" | tr '[:upper:]' '[:lower:]')
-          r=$((16#''${hex:1:2}))
-          g=$((16#''${hex:3:2}))
-          b=$((16#''${hex:5:2}))
-          ;;
-      esac
-
-      rgb="rgb($r, $g, $b)"
-
-      printf '%s' "$hex" | wl-copy
-      notify-send --app-name="Colour picker" "$hex" "$rgb — hex copied to clipboard"
-      printf '%s\n' "$hex"
-    '';
-  };
-
   # launch-or-focus <app-id-regex> <command…> — the Omarchy-style "jump to
   # the app if it's open, start it if it isn't" that neither niri nor Umbriel
   # has a native action for. Bound to Mod+Shift+<letter> in both compositors.
@@ -1108,7 +1046,6 @@ in
       wishlistTailscaleSetup
       suspendUnlessOnAc
       idleTimeouts
-      pickColor
       launchOrFocus
       openLink
       systemMenu

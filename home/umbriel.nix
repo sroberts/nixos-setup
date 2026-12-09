@@ -572,7 +572,7 @@ let
     {
       title = "Color picker";
       category = "Capture";
-      binds."Mod+Alt+C" = noRepeat "spawn ${config.my.scripts.pickColor}/bin/pick-color";
+      binds."Mod+Alt+C" = noRepeat "spawn noctalia msg color-pick";
     }
     # Voxtype listens directly on evdev (no Umbriel bind), kept here so it
     # appears in the searchable cheatsheet alongside compositor shortcuts.
