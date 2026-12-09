@@ -1,0 +1,127 @@
+@charset "UTF-8";
+
+/* Live Noctalia v5 User Template for Typora.
+   Rendered to ~/.config/Typora/themes/noctalia.css on every wallpaper/palette
+   change via programs.noctalia.settings.theme.templates.user.typora. */
+
+:root {
+  --bg-color:                 {{colors.surface.default.hex}};
+  --side-bar-bg-color:        {{colors.surface_container.default.hex}};
+  --control-text-color:       {{colors.primary.default.hex}};
+  --text-color:               {{colors.on_surface.default.hex}};
+  --meta-content-color:       {{colors.outline.default.hex}};
+  --primary-color:            {{colors.primary.default.hex}};
+  --active-file-bg-color:     {{colors.surface_container_highest.default.hex}};
+  --active-file-text-color:   {{colors.on_surface.default.hex}};
+  --active-file-border-color: {{colors.primary.default.hex}};
+  --item-hover-bg-color:      {{colors.surface_container_high.default.hex}};
+  --item-hover-text-color:    {{colors.on_surface.default.hex}};
+  --rawblock-edit-panel-bd:   {{colors.outline_variant.default.hex}};
+  --window-border:            {{colors.outline_variant.default.hex}};
+  --select-text-bg-color:     {{colors.primary_container.default.hex}};
+  --select-text-font-color:   {{colors.on_primary_container.default.hex}};
+  --md-char-color:            {{colors.outline.default.hex}};
+  --heading-char-color:       {{colors.on_surface_variant.default.hex}};
+  --code-block-bg-color:      {{colors.surface_container_lowest.default.hex}};
+}
+
+html, body, content, #write {
+  background: {{colors.surface.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+
+/* Chrome: title bar, tabs, status bar, footer */
+header, footer, .typora-quick-open, .megamenu-menu, #top-titlebar,
+.ty-window-control, .typora-sourceview-buttons, #footer-word-count,
+#footer-word-count-info, .footer-item, .footer-item-right {
+  background:   {{colors.surface_container.default.hex}};
+  color:        {{colors.primary.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+
+/* Tab bar */
+.tab-bar, #file-tabs, .file-tab, .file-tab-name {
+  background:   {{colors.surface_container.default.hex}};
+  color:        {{colors.primary.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+.file-tab.active {
+  background: {{colors.surface.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+
+/* Sidebar */
+#typora-sidebar, .sidebar-content, .sidebar-tabs, .outline-content,
+.file-tree, .file-list-item, .file-node-content, .info-panel-tab,
+.sidebar-footer {
+  background:   {{colors.surface_container.default.hex}};
+  color:        {{colors.primary.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+.file-node-content:hover, .file-list-item:hover, .outline-item:hover {
+  background: {{colors.surface_container_high.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+.file-node-content.active, .file-list-item.active, .outline-active {
+  background: {{colors.surface_container_highest.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+
+/* Menus (hamburger megamenu + right-click context) */
+.megamenu-content, .megamenu-menu-panel, .megamenu-menu-list,
+.megamenu-menu-header, #context-menu, .context-menu, .dropdown-menu,
+.modal-content {
+  background:   {{colors.surface_container.default.hex}};
+  color:        {{colors.on_surface.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+.megamenu-menu-list li:hover, .context-menu li:hover,
+.dropdown-menu li:hover, .dropdown-menu a:hover {
+  background: {{colors.surface_container_highest.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+.megamenu-menu-header-title { color: {{colors.on_surface.default.hex}}; }
+
+/* Search / find-replace bar */
+.searchpanel, #typora-search-panel, .search-input, .ty-search-result,
+.ty-find-target, .typora-search-input {
+  background:   {{colors.surface_container.default.hex}};
+  color:        {{colors.on_surface.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+
+/* Source mode */
+#typora-source, .CodeMirror, .CodeMirror-gutters {
+  background:   {{colors.surface_container_lowest.default.hex}};
+  color:        {{colors.on_surface.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+.CodeMirror-cursor { border-left-color: {{colors.on_surface.default.hex}}; }
+
+/* Headings + inline code */
+h1, h2, h3, h4, h5, h6 { color: {{colors.on_surface.default.hex}}; }
+code, tt {
+  background: {{colors.surface_container_lowest.default.hex}};
+  color:      {{colors.on_surface.default.hex}};
+}
+pre.md-fences, .md-fences {
+  background:   {{colors.surface_container_lowest.default.hex}};
+  color:        {{colors.on_surface.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+
+/* Links + blockquotes */
+a { color: {{colors.primary.default.hex}}; }
+a:hover { color: {{colors.on_surface.default.hex}}; }
+blockquote {
+  border-left-color: {{colors.outline_variant.default.hex}};
+  color: {{colors.primary.default.hex}};
+}
+
+/* Tables + hr */
+table, thead, tbody, tr, th, td {
+  background:   {{colors.surface.default.hex}};
+  color:        {{colors.on_surface.default.hex}};
+  border-color: {{colors.outline_variant.default.hex}};
+}
+hr { border-color: {{colors.outline_variant.default.hex}}; }
