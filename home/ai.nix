@@ -1,0 +1,527 @@
+# AI coding assistants, voice dictation, Herdr/Tally agent workspaces, and Crush MCPs.
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  # herdr-app look, migrated from the herdr TUI's ~/.config/herdr/config.toml.
+  #
+  # The TUI and the app do not share configuration: the TUI reads
+  # ~/.config/herdr/config.toml, the app reads ~/.config/herdr-app/. The TUI
+  # config held `onboarding`, a theme NAME and 20 custom colours; only the
+  # colours have a counterpart here, and the names differ, so this is a
+  # translation rather than a copy. Nothing was dropped silently — the
+  # mapping is written out below.
+  #
+  # Where each app key comes from (app colour names are the ones in
+  # ~/.config/herdr-app/herdr.d.ts; writing a TUI name here would be accepted
+  # and then do nothing, which is the trap this table exists to avoid):
+  #
+  #   TUI                 -> app
+  #   accent              -> accent
+  #   text                -> foreground
+  #   subtext0            -> muted
+  #   overlay0            -> dim
+  #   surface_dim         -> canvas        (behind cards)
+  #   surface0            -> surface       (card surface)
+  #   surface1            -> raised
+  #   active_row_bg       -> selected
+  #   selection_bg        -> selection
+  #   green/yellow/red    -> done/working/blocked   (agent states)
+  #
+  # Deliberately NOT carried over:
+  #   panel_bg, sidebar_bg   both "reset" in the TUI, meaning "inherit the
+  #                          terminal background". The app has no such
+  #                          sentinel; leaving `chrome`/`background` unset
+  #                          lets the base theme decide, which is closest.
+  #   overlay1               #ffffff, same as `text`; the app has no slot
+  #                          between foreground and muted, so it would just
+  #                          duplicate foreground.
+  #   mauve, blue, teal,     TUI accent palette with no app counterpart. The
+  #   peach                  app's equivalent is ansi0..ansi15 in a
+  #                          themes/<name>.json, which needs all 16 — the TUI
+  #                          config only ever had these few, so there is
+  #                          nothing faithful to build from.
+  #   theme.name = "terminal"  not an app theme (it has graphite/ink/moss/
+  #                          paper). The palette is dark, so `graphite` is the
+  #                          base and the custom colours sit on top.
+  #   onboarding = false     TUI-only flag; the app's welcome screen lives in
+  #                          its `frame/`, which Herdr rewrites every start.
+  #
+  # auto_switch = false becomes appearance = "dark": the app otherwise follows
+  # the system's light/dark mode, which is what the TUI was switching off.
+  #
+  # NOTE: this MERGES into settings.json and owns only the keys below, because
+  # the app writes that same file itself — the zoom keybinds and Settings
+  # screen both save there, and a read-only home.file symlink would break
+  # them. The flip side is that changing the theme in the app's own picker is
+  # reverted on the next rebuild, because this file is the source of truth.
+  # Change the look HERE, not in the picker.
+  herdrAppSettings = {
+    appearance = "dark";
+    theme = "graphite";
+    colors = {
+      accent = "#3584e4";
+      foreground = "#ffffff";
+      muted = "#ffffff";
+      dim = "#706b7a";
+      canvas = "#1a1a1a";
+      surface = "#282828";
+      raised = "#323232";
+      selected = "#282828";
+      selection = "#323232";
+      done = "#2ec27e";
+      working = "#f5c211";
+      blocked = "#c01c28";
+    };
+  };
+
+  herdrAppSettingsJson = pkgs.writeText "herdr-app-settings.json" (builtins.toJSON herdrAppSettings);
+
+in
+{
+  # Hermes Agent (Nous Research): the `hermes` CLI on PATH, plus Hermes
+  # Desktop (`desktop.enable`), the Electron app, with a launcher entry. The
+  # desktop app is a passthru of `package`, so it runs the same Nix-built
+  # Hermes runtime (including the override below) and downloads nothing on
+  # first start. services.hermes-agent (a gateway daemon that keeps running
+  # after logout) is left off. It needs model credentials and linger, so it
+  # stays off until there is a reason to run it. Setup (`hermes setup`, API keys) is runtime
+  # state in ~/.hermes and is listed in ~/TODO.md.
+  #
+  # The package override works around a nixpkgs skew. Hermes autopatchelfs
+  # the prebuilt tools it bundles (node, pnpm, ripgrep, ffmpeg) with a
+  # patchelf that carries an extra upstream patch (NixOS/patchelf commit
+  # 59acc3d). That patch was written against patchelf 0.19.2, which is what
+  # Hermes' own lock has. Our nixpkgs has `patchelf` at 0.15.2, so the patch
+  # fails to apply and the whole package fails to build.
+  # `patchelfUnstable` (0.19.2-unstable-2026-10-20) already contains that
+  # commit. So this re-imports Hermes' pm-packages.nix with patchelfUnstable,
+  # and makes its `overrideAttrs` a no-op so the patch is not applied twice.
+  # Drop the override once Hermes builds with plain `inputs.hermes-agent`
+  # (check: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel`
+  # without it).
+  programs.hermes-agent = {
+    enable = true;
+    desktop.enable = true;
+    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+      pmPackages = lib.filterAttrs (_: lib.isDerivation) (
+        pkgs.callPackage "${inputs.hermes-agent}/nix/pm-packages.nix" {
+          patchelf = pkgs.patchelfUnstable // {
+            overrideAttrs = _: pkgs.patchelfUnstable;
+          };
+        }
+      );
+    };
+  };
+
+  # Hermes' model: qwen3.6:35b-a3b on the local Ollama (profiles/desktop.nix
+  # pulls it, and gemma4:26b-a4b as the alternative; swap `default` to try
+  # it). Hermes has no separate local-Ollama provider; `custom` with
+  # Ollama's OpenAI-compatible /v1 endpoint and no key is upstream's way.
+  #
+  # services.hermes-agent.enable is here only so these settings reach
+  # ~/.hermes/config.yaml. With gateway.enable and backend.mode at their
+  # defaults (off, "none") it runs no daemon, just an activation step that
+  # deep-merges `settings` into config.yaml. The cost is managed mode: Hermes
+  # then refuses every runtime config write (`hermes config set`, saving a
+  # `hermes model` pick, the desktop settings panes) and names the rebuild
+  # instead. Config changes go here.
+  #
+  # context_length caps the num_ctx Hermes sends to Ollama on each request.
+  # Uncapped, Hermes would ask for the model's full 256K window, and the KV
+  # cache for that on top of a ~20 GB model is more memory than an agent
+  # session needs to hold. 131072 is twice Hermes' 64K minimum for tool use.
+  services.hermes-agent = {
+    enable = true;
+    settings.model = {
+      provider = "custom";
+      base_url = "http://localhost:11434/v1";
+      default = "qwen3.6:35b-a3b";
+      context_length = 131072;
+    };
+  };
+
+  # Local voice dictation — voxtype (the tool behind Omarchy's Super+Ctrl+X
+  # dictation), via home-manager's own services.voxtype module. Fully
+  # offline: NVIDIA Parakeet runs in-process on ONNX Runtime against the
+  # store-pinned model in the `let` above; no audio or text leaves the machine.
+  #
+  # Pieces:
+  #   - package: nixpkgs' voxtype-onnx (cached on cache.nixos.org), the build
+  #     with the Parakeet engine. voxtype-vulkan is Whisper-only ("rebuild
+  #     with --features parakeet"); Parakeet runs on the CPU here, which is
+  #     fast enough for the int8 model.
+  #   - The daemon runs as a systemd user unit on graphical-session.target and
+  #     keeps the model loaded, so a toggle only pays transcription time.
+  #   - Push-to-talk on RIGHT CTRL: hold to record, release to transcribe
+  #     and type. Same key OpenWhispr used before it was removed. Audio is
+  #     captured in memory (no temp wav), and max_duration_secs caps a stuck
+  #     key: at the cap it stops and transcribes what it has.
+  #   - Output goes through wtype, which uses zwp_virtual_keyboard_v1 —
+  #     niri implements it (verified in the niri binary). If typing fails
+  #     the text lands on the clipboard instead, with a notification.
+  #     dotool/ydotool are deliberately left out of driver_order: they need
+  #     /dev/uinput access (input group or a root daemon) for no gain here.
+  #   - The key is read by voxtype's built-in evdev listener, not a niri
+  #     bind. niri binds fire on key PRESS only (no release event, so no
+  #     hold-to-talk), and niri can't bind a bare modifier key. evdev needs the
+  #     `input` group (users.users.sroberts in profiles/desktop.nix). That
+  #     means any process of ours could read raw keyboard events — the same
+  #     trade-off OpenWhispr's listener already made.
+  #   - Right Ctrl is still an ordinary modifier, so Right-Ctrl+<key> shortcuts
+  #     also start a recording. Released quickly with no speech, it produces
+  #     no text; on_no_speech is off so those taps don't post a notification.
+  services.voxtype = {
+    enable = true;
+    package = pkgs.voxtype-onnx;
+    settings = {
+      # The daemon publishes idle/recording/transcribing here under
+      # $XDG_RUNTIME_DIR/voxtype (`voxtype status`, `voxtype record …`).
+      state_file = "auto";
+      hotkey = {
+        enabled = true;
+        # evdev key name (linux/input-event-codes.h KEY_RIGHTCTRL).
+        key = "RIGHTCTRL";
+        mode = "push_to_talk";
+      };
+      audio = {
+        # "default" is the ALSA default, which PipeWire's ALSA plugin
+        # (services.pipewire.alsa.enable) routes to the default source.
+        device = "default";
+        sample_rate = 16000;
+        # 5 min, up from voxtype's 60 s so long dictation isn't clipped, but
+        # still bounded if the toggle is forgotten.
+        max_duration_secs = 300;
+      };
+      engine = "parakeet";
+      parakeet = {
+        model = "${config.my.packages.voxtypeParakeetModel}";
+        # TDT (not CTC) matches the files above; explicit rather than
+        # relying on voxtype's directory sniffing.
+        model_type = "tdt";
+        # Keep the model resident so a press only pays transcription time.
+        on_demand_loading = false;
+      };
+      # voxtype's own overlay is off: the gabedunn/voxtype Noctalia plugin
+      # draws it instead (plugin_settings in programs.noctalia). The plugin
+      # README asks for exactly this, and voxtype's built-in one gave up at
+      # every start ("OSD child exited 3 times within 5s").
+      osd.enabled = false;
+      output = {
+        mode = "type";
+        driver_order = [
+          "wtype"
+          "clipboard"
+        ];
+        fallback_to_clipboard = true;
+        notification = {
+          # "Recording Started" when listening begins, the transcript when
+          # it's done; the Noctalia plugin's overlay shows a live level meter.
+          on_recording_start = true;
+          on_recording_stop = false;
+          on_transcription = true;
+          on_no_speech = false;
+        };
+      };
+    };
+  };
+
+  # tally's background agent, declared here instead of via `tally
+  # install-agent` (which writes the same unit imperatively into
+  # ~/.config/systemd/user/). Mirrors that unit: `tally serve`, restart 2 s
+  # after any exit. `--remote` also serves paired vibepad phones on :47824
+  # (pair with `tally pair`); `--web` serves the browser pad over HTTPS on
+  # :47825 at this machine's MagicDNS name, with a certificate from
+  # `tailscale cert` (sign in with `tally web`). The firewall openings and
+  # the Tailscale operator setting the certificate needs are in
+  # profiles/desktop.nix and profiles/base.nix.
+  systemd.user.services.tally = {
+    Unit.Description = "tally: herdr agent status for the vibepads";
+    Service = {
+      ExecStart = "${config.my.packages.tally}/bin/tally serve --remote --web";
+      Restart = "always";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
+  # Merge the declared herdr-app look into its settings.json. See the mapping
+  # note in the let block above for where each value came from.
+  #
+  # A merge rather than a copy because Herdr writes this file too (zoom keys,
+  # Settings screen): ours win for the keys we declare, everything else the
+  # app put there is preserved. `colors` is merged key-by-key, so a colour the
+  # app or the user added that we say nothing about survives.
+  #
+  # Invalid JSON is moved aside rather than destroyed — the app does the same
+  # with shared.json, and silently discarding a file the user may have hand
+  # edited would be worse than leaving a copy behind.
+  home.activation.herdrAppSettings = {
+    after = [ "writeBoundary" ];
+    before = [ ];
+    data = ''
+      HOME_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app"
+      F="$HOME_DIR/settings.json"
+      WANT="${herdrAppSettingsJson}"
+
+      ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME_DIR"
+
+      if [ -e "$F" ] && ! ${pkgs.jq}/bin/jq -e . "$F" >/dev/null 2>&1; then
+        BAD="$F.corrupt-$(${pkgs.coreutils}/bin/date +%s)"
+        ${pkgs.coreutils}/bin/mv "$F" "$BAD"
+        echo "herdr-app: $F was not valid JSON; kept it as $BAD" >&2
+      fi
+
+      OLD="{}"
+      [ -e "$F" ] && OLD=$(${pkgs.coreutils}/bin/cat "$F")
+
+      # `*` is jq's recursive merge, so nested `colors` merges instead of
+      # being replaced wholesale.
+      TMP=$(${pkgs.coreutils}/bin/mktemp "$HOME_DIR/.settings.json.XXXXXX")
+      if printf '%s' "$OLD" \
+        | ${pkgs.jq}/bin/jq --slurpfile want "$WANT" '. * $want[0]' > "$TMP"; then
+        ${pkgs.coreutils}/bin/chmod 0644 "$TMP"
+        ${pkgs.coreutils}/bin/mv "$TMP" "$F"
+      else
+        ${pkgs.coreutils}/bin/rm -f "$TMP"
+        echo "herdr-app: could not merge settings into $F; left it alone" >&2
+      fi
+    '';
+  };
+
+  # herdr-app "Issues" layout — jankeesvw/herdr-issues (MIT), pinned by rev.
+  # Herdr's own `main` layout plus a GitHub issues side panel beside Files and
+  # Changes, with an Issues button at the end of the tab bar. Switch to it with
+  # `ctrl-shift-l` or `herdr-app do layout.switch --name main-issues`; the
+  # shipped `main` stays as it was.
+  #
+  # What the mod does at runtime (upstream behaviour, read before pinning):
+  # runs `gh` (repo view, issue list/view/comment/close/reopen/edit, label
+  # list, api user + timeline) on the space's machine; reads the focused LOCAL
+  # terminal with `hc read --lines 300` every 3s to find `#123` mentions;
+  # `curl`s GitHub avatars and issue images into ~/.config/herdr-app/data/
+  # issues/ (github.com images with the `gh auth token`, sent only to
+  # github.com); opens links with xdg-open. It changes issues only on a button
+  # press in the issue dialog. Needs `gh auth login` (already a TODO.md item).
+  #
+  # COPIED, not linked into the store: Herdr writes to personal layouts (the
+  # theme menu sets the root `theme`), and its recipe notes a symlinked mod
+  # folder neither draws images nor docks. Each rebuild resets both to the pin
+  # — same "declared wins" stance as herdrAppSettings above — and only rewrites
+  # when the content differs, so an unchanged rebuild doesn't hot-reload the
+  # mod. Bump: change `rev`, set `hash = lib.fakeHash`, rebuild for the real one.
+  home.activation.herdrIssuesLayout =
+    let
+      src = pkgs.fetchFromGitHub {
+        owner = "jankeesvw";
+        repo = "herdr-issues";
+        rev = "15ffaad00d37efe17ef952109a3198fe299ecb67";
+        hash = "sha256-zj3BoGuCSdY0AoV5KI0oS0EEm0AtVtmHlIi0yEMsH/I=";
+      };
+    in
+    {
+      after = [ "herdrAppSettings" ];
+      before = [ ];
+      data = ''
+        HOME_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app"
+        MOD="$HOME_DIR/mods/issues"
+        LAYOUT="$HOME_DIR/layouts/main-issues.json"
+
+        ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME_DIR/mods" "$HOME_DIR/layouts"
+
+        if ! ${pkgs.diffutils}/bin/diff -rq ${src}/mods/issues "$MOD" >/dev/null 2>&1; then
+          TMP=$(${pkgs.coreutils}/bin/mktemp -d "$HOME_DIR/mods/.issues.XXXXXX")
+          if ${pkgs.coreutils}/bin/cp -r --no-preserve=mode,ownership ${src}/mods/issues/. "$TMP/"; then
+            ${pkgs.coreutils}/bin/chmod 0755 "$TMP"
+            ${pkgs.coreutils}/bin/rm -rf "$MOD"
+            ${pkgs.coreutils}/bin/mv "$TMP" "$MOD"
+          else
+            ${pkgs.coreutils}/bin/rm -rf "$TMP"
+            echo "herdr-app: could not copy the issues mod; left $MOD alone" >&2
+          fi
+        fi
+
+        if ! ${pkgs.diffutils}/bin/cmp -s ${src}/layouts/main-issues.json "$LAYOUT"; then
+          ${pkgs.coreutils}/bin/install -m 0644 ${src}/layouts/main-issues.json "$LAYOUT"
+        fi
+      '';
+    };
+
+  # Shared agent CLI status line — wires the single `agent-statusline` command
+  # (built from ./assets/agent-statusline/statusline.sh in the `let` block and
+  # installed on PATH via home.packages) into both Claude Code and Antigravity
+  # CLI (`agy`).
+  #
+  # Both CLIs write to their own settings.json at runtime (plugins,
+  # permissions, model selection, marketplaces), so home-manager cannot own
+  # either file as a read-only store symlink. Instead, this hook merges just
+  # the `statusLine` key with jq and leaves everything else untouched — same
+  # reasoning as btop.conf below.
+  #
+  # Heads-up on runtime network calls: when invoked by Claude Code, the script
+  # still reads the Claude OAuth token (env var, macOS Keychain, or
+  # ~/.claude/.credentials.json) and calls api.anthropic.com/api/oauth/usage
+  # (cached 60s) to render the 5h/7d/extra usage segments. Antigravity uses
+  # stdin telemetry only (no outbound network calls).
+  home.activation.agentStatusline = {
+    after = [ "writeBoundary" ];
+    before = [ ];
+    data = ''
+      merge_statusline() {
+        local settings="$1"
+        local want="$2"
+        if [ -f "$settings" ]; then
+          local tmp
+          tmp=$(${pkgs.coreutils}/bin/mktemp)
+          if ${pkgs.jq}/bin/jq --argjson sl "$want" '.statusLine = $sl' \
+               "$settings" > "$tmp" 2>/dev/null; then
+            ${pkgs.coreutils}/bin/mv "$tmp" "$settings"
+          else
+            # Malformed settings.json (hand-edited mid-save?) — leave it alone
+            # rather than overwrite something we failed to parse.
+            ${pkgs.coreutils}/bin/rm -f "$tmp"
+          fi
+        else
+          ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$settings")"
+          printf '{"statusLine":%s}\n' "$want" > "$settings"
+        fi
+      }
+
+      merge_statusline "$HOME/.claude/settings.json" \
+        '{"type":"command","command":"agent-statusline"}'
+
+      merge_statusline "$HOME/.gemini/antigravity-cli/settings.json" \
+        '{"type":"command","command":"agent-statusline","enabled":true,"stack_with_default":false}'
+
+      # Clean up the old per-Claude copied script now superseded by PATH `agent-statusline`.
+      ${pkgs.coreutils}/bin/rm -f "$HOME/.claude/statusline/statusline.sh"
+      ${pkgs.coreutils}/bin/rmdir "$HOME/.claude/statusline" 2>/dev/null || true
+    '';
+  };
+
+  # charmbracelet/crush — global config at ~/.config/crush/crush.json.
+  #
+  # Providers: local Ollama daemon; auto-discovery on empty models list picks
+  # up everything in `ollama list`, so every model in
+  # services.ollama.loadModels becomes available immediately — including ones
+  # not bound to a role below, which stay selectable in the model picker.
+  #
+  # Top-level `models` binds crush's two agent roles:
+  #   - large (coder agent): qwen3.8 — 27B with a 256K context and tool use,
+  #     built for coding and long-horizon agentic work, which is exactly this
+  #     role. The long context is the real win over gpt-oss:20b for coding:
+  #     more of a repo fits in one conversation.
+  #   - small (task agent):  gpt-oss:20b — meant to be the faster of the two.
+  #     Still larger than ideal; llama3.2 (2 GB, already pulled) would restore
+  #     a genuine speed difference if task-agent latency ever grates.
+  #
+  # MCP servers — mirror what Claude Code would use where it's portable:
+  #   - context7:      up-to-date library docs; remote HTTP (no auth for
+  #                    the free tier). Set CONTEXT7_API_KEY via headers if
+  #                    you hit rate limits.
+  #   - memory:        knowledge-graph store persisted to
+  #                    ~/.local/share/crush/memory.json — cross-session
+  #                    notes crush can query. Approximates (does not
+  #                    replicate) Claude Code's built-in auto-memory.
+  #   - github:        official remote GitHub MCP. Auth via $(gh auth token)
+  #                    at load time — no PAT lives in the repo, and it
+  #                    rotates whenever `gh auth refresh` runs. If gh isn't
+  #                    authenticated yet, the header resolves empty and gets
+  #                    dropped; the MCP will 401 cleanly.
+  #   - playwright:    browser automation (Microsoft's active replacement
+  #                    for the archived puppeteer reference server).
+  #                    First run downloads Chromium under ~/.cache/ms-playwright.
+  #   - agent-browser: Vercel's browser-automation CLI. Invoked via npx
+  #                    because pkgs.agent-browser is 0.27.0 and the `mcp`
+  #                    subcommand only landed in 0.28.0. First run
+  #                    downloads its bundled Chromium; see TODO.md for the
+  #                    one-time `agent-browser install` step.
+  #
+  # Node is pulled from pkgs.nodejs by absolute store path so crush finds
+  # `npx` even when the invocation happens outside a mise-shim shell.
+  #
+  # NOTE: this is a store-path symlink (read-only). Crush's built-in
+  # `crush-config` skill writes here to persist model swaps — that call
+  # will fail. Change providers/models/mcps by editing this block, not from
+  # inside crush. Project-local `.crush.json` still works for one-off
+  # overrides in a repo.
+  xdg.configFile."crush/crush.json".text = builtins.toJSON {
+    "$schema" = "https://charm.land/crush.json";
+    providers = {
+      ollama = {
+        name = "Ollama";
+        base_url = "http://localhost:11434/v1/";
+        type = "ollama";
+      };
+    };
+    models = {
+      large = {
+        provider = "ollama";
+        model = "qwen3.8";
+      };
+      small = {
+        provider = "ollama";
+        model = "gpt-oss:20b";
+      };
+    };
+    mcp = {
+      context7 = {
+        type = "http";
+        url = "https://mcp.context7.com/mcp";
+      };
+      memory = {
+        type = "stdio";
+        command = "${pkgs.nodejs}/bin/npx";
+        args = [
+          "-y"
+          "@modelcontextprotocol/server-memory"
+        ];
+        env = {
+          MEMORY_FILE_PATH = "${config.home.homeDirectory}/.local/share/crush/memory.json";
+        };
+        # First launch cold-downloads the package from npm before stdio is
+        # ready; crush's default 15s init window isn't enough. Subsequent
+        # launches hit npx's cache and start in <1s.
+        timeout = 300;
+      };
+      github = {
+        type = "http";
+        url = "https://api.githubcopilot.com/mcp/";
+        # Reuse the token gh CLI is already holding — no PAT stored anywhere,
+        # rotates whenever `gh auth refresh` runs. Crush expands $(...) at
+        # config load; an empty result drops the header (per crush semantics),
+        # which the GH MCP will answer with 401 → clean failure if gh isn't
+        # authenticated yet.
+        headers.Authorization = "Bearer $(${pkgs.gh}/bin/gh auth token)";
+      };
+      playwright = {
+        type = "stdio";
+        command = "${pkgs.nodejs}/bin/npx";
+        args = [
+          "-y"
+          "@playwright/mcp"
+        ];
+        timeout = 300;
+      };
+      agent-browser = {
+        type = "stdio";
+        command = "${pkgs.nodejs}/bin/npx";
+        args = [
+          "-y"
+          "agent-browser"
+          "mcp"
+          "--tools"
+          "core,state,debug,tabs"
+        ];
+        # Longer than the others because agent-browser's postinstall also
+        # unpacks its bundled Chromium (~150 MiB) the first time.
+        timeout = 600;
+      };
+    };
+  };
+
+}
