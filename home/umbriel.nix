@@ -213,11 +213,6 @@ let
       category = "Layout";
       binds."Mod+Shift+V" = noRepeat "window-focus-switch-floating";
     }
-    {
-      title = "Toggle focused border glow";
-      category = "Layout";
-      binds."Mod+Alt+B" = noRepeat "effect-border-toggle";
-    }
 
     # ── Modal `manage` submap (Mod+M) ───────────────────────────────────────
     {
@@ -680,7 +675,6 @@ in
       include = {
         files = [
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
-          "${osConfig.programs.umbriel.package}/share/umbriel/effects/border/pulse/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
         ];
         optional.files = [ "noctalia.toml" ];
@@ -776,14 +770,12 @@ in
       };
 
       # Bundled GLSL effects (included above):
-      #   - border = "pulse": subtle palette-aware pulse on the focused window
-      #     border (toggle on/off anytime with Mod+Alt+B).
       #   - screen_cast = "vignette": local-only vignette framing the shared
       #     output during portal screen shares (in_capture defaults to false).
-      effects = {
-        border = "pulse";
-        screen_cast = "vignette";
-      };
+      # Border effects (e.g. `border = "pulse"`) are deliberately off: a
+      # continuously animating border shader prevents Umbriel from idling and
+      # holds the iGPU around ~70% even on a static desktop.
+      effects.screen_cast = "vignette";
 
       animation = {
         dialogs.dim = 0.3;

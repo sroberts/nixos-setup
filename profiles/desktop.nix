@@ -31,7 +31,7 @@ let
         url = "https://github.com/Mintplex-Labs/anything-llm/releases/download/v${version}/AnythingLLMDesktop.AppImage";
         hash = "sha256-QKEW6MW5TI+gA7zSz8ves5n7zGUMfC4qvb8fL5hUB70=";
       };
-      contents = pkgs.appimageTools.extractType2 { inherit pname version src; };
+      contents = pkgs.appimageTools.extract { inherit pname version src; };
     in
     pkgs.appimageTools.wrapType2 {
       inherit pname version src;
