@@ -722,31 +722,6 @@ in
       # already on workspace 1) toggles back to the previously active workspace.
       workspaces.back_and_forth = true;
 
-      # Persistent named workspaces (portable across docked/undocked monitor
-      # setups because `output` is left unset):
-      #   1. work  — inherits per-output default layout (scrolling on Dell, dwindle on laptop)
-      #   2. comms — dwindle tiling for chat/music even on the 32" Dell
-      #   3. notes — scrolling ribbon for side-by-side writing and reference
-      workspace = [
-        {
-          name = "work";
-          order = 1;
-          persistent = true;
-        }
-        {
-          name = "comms";
-          order = 2;
-          persistent = true;
-          layout.mode = "dwindle";
-        }
-        {
-          name = "notes";
-          order = 3;
-          persistent = true;
-          layout.mode = "scrolling";
-        }
-      ];
-
       # Monitor layout matching niri above (make + model + serial, matching
       # `umbriel outputs` Config name). Unlike niri, Umbriel defaults `scale`
       # to 1.0 instead of guessing from DPI, so the Framework 13 2.8K panel
