@@ -47,7 +47,9 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": [
+          "rust-overlay"
+        ]
       },
       "locked": {
         "lastModified": 1791993401,
@@ -244,11 +246,11 @@
     "noctalia-community-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1796824289,
-        "narHash": "sha256-Is0ElNKQkvygxN1/VIVWTT3MoIQhKs1BVNVXAHeI86U=",
+        "lastModified": 1796826793,
+        "narHash": "sha256-621V0VEPZf5YzaLaI99AzjxkskVu+F2WaKTbYX05ApQ=",
         "owner": "noctalia-dev",
         "repo": "community-plugins",
-        "rev": "87bc6144cbdc8c71246d1d998986bf0c7f93342a",
+        "rev": "7301e1aaeddf3575e8778f208ea0f41f64932046",
         "type": "github"
       },
       "original": {
@@ -280,11 +282,11 @@
     "noctalia-official-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1796351611,
-        "narHash": "sha256-W8zVMxjtiAtZa7gPaQN6G02Fa13WGvVIZAEV3OTlXCE=",
+        "lastModified": 1796868217,
+        "narHash": "sha256-UciP/JwjtaLmFbA068uchjrnXwHeRIFeWnrGg4u97xM=",
         "owner": "noctalia-dev",
         "repo": "official-plugins",
-        "rev": "b5d3e2d73b66e70e13474284592aa88bbc2a51d7",
+        "rev": "4d299c298adda811d188f34f139eb0aa722a4614",
         "type": "github"
       },
       "original": {
@@ -358,22 +360,22 @@
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-greeter": "noctalia-greeter",
         "noctalia-official-plugins": "noctalia-official-plugins",
+        "rust-overlay": "rust-overlay",
         "umbriel": "umbriel"
       }
     },
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
-          "herdr",
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1783577481,
-        "narHash": "sha256-EWMxOWrJ031f8f/lrcEmhTRs4npw1/5N3Hcjin846c8=",
+        "lastModified": 1797093872,
+        "narHash": "sha256-qGbmxE1eJOYSeCiJwKjpc6Szh4Fn/G4E13Gd55hGqew=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "4cdea398dc491b082dccdce0fad1ed0b75fa3394",
+        "rev": "4e81a34ecf6f8bb19dd28a404b2682af0ae7f6f3",
         "type": "github"
       },
       "original": {
