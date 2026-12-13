@@ -527,7 +527,6 @@ let
         'Toggle tabbed column' 'Super+W · Layout' \
         'Toggle floating window' 'Super+V · Layout' \
         'Switch tiled / floating focus' 'Super+Shift+V · Layout' \
-        'Toggle focused border glow' 'Super+Alt+B · Layout' \
         'Manage mode (enter / exit)' 'Super+M (Esc / Return exits) · Manage' \
         'Resize column width ±5%' 'Manage: H / L or ← / → · Manage' \
         'Resize window height ±5%' 'Manage: K / J or ↑ / ↓ · Manage' \

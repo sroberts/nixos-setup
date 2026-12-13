@@ -31,7 +31,6 @@
       include = {
         files = [
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
-          "${osConfig.programs.umbriel.package}/share/umbriel/effects/border/pulse/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
         ];
         optional.files = [ "noctalia.toml" ];
@@ -127,14 +126,12 @@
       };
 
       # Bundled GLSL effects (included above):
-      #   - border = "pulse": subtle palette-aware pulse on the focused window
-      #     border (toggle on/off anytime with Mod+Alt+B).
       #   - screen_cast = "vignette": local-only vignette framing the shared
       #     output during portal screen shares (in_capture defaults to false).
-      effects = {
-        border = "pulse";
-        screen_cast = "vignette";
-      };
+      # Border effects (e.g. `border = "pulse"`) are deliberately off: a
+      # continuously animating border shader prevents Umbriel from idling and
+      # holds the iGPU around ~70% even on a static desktop.
+      effects.screen_cast = "vignette";
 
       animation = {
         dialogs.dim = 0.3;
@@ -265,8 +262,8 @@
       # active bind is declared here — mirroring niri's binds 1:1, plus
       # Umbriel-native extras: workspace overview (Mod+O) & live window spread
       # (Mod+Alt+O), scratchpads (Mod+Grave / Mod+Shift+Return), per-workspace
-      # layout toggle (Mod+Alt+T), border effect toggle (Mod+Alt+B), the modal
-      # `manage` submap (Mod+M), and shortcuts-inhibit escape (Mod+Shift+Escape).
+      # layout toggle (Mod+Alt+T), the modal `manage` submap (Mod+M), and
+      # shortcuts-inhibit escape (Mod+Shift+Escape).
       keybinds = {
         # Help + menus + spawn
         "Mod+Shift+Slash" = {
@@ -526,10 +523,6 @@
         };
         "Mod+Alt+T" = {
           action = "workspace-set-layout toggle";
-          repeat = false;
-        };
-        "Mod+Alt+B" = {
-          action = "effect-border-toggle";
           repeat = false;
         };
 
