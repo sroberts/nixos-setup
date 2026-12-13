@@ -94,6 +94,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # rust-overlay — tracked explicitly so tag-pinned Rust inputs (herdr) don't
+    # stay frozen on an old rust-overlay lockfile that emits nixpkgs stdenv
+    # deprecation warnings (`stdenv.isLinux` / `stdenv.isDarwin`).
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Terminal workspace manager for AI coding agents (panes, sessions
     # that survive detach). Tag-pinned to keep client + server in lockstep;
     # bump by editing the `v0.9.x` in the URL below (plain `nix flake
@@ -101,6 +109,7 @@
     herdr = {
       url = "github:ogulcancelik/herdr/v0.9.5";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
     };
 
     # Hermes Agent (Nous Research). Upstream's own flake, in place of its
