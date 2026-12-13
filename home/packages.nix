@@ -90,9 +90,6 @@
     (writeShellScriptBin "pbpaste" ''exec ${wl-clipboard}/bin/wl-paste --no-newline "$@"'')
     brightnessctl
     playerctl
-    # Also on Mod+Shift+C; on PATH too so `pick-color` works from a shell
-    # (it prints the hex on stdout as well as copying it).
-    config.my.scripts.pickColor
     # Umbriel searchable keybind cheatsheet (Mod+Shift+/ and system-menu);
     # on PATH too so `keybinds-menu` can be invoked from a shell.
     config.my.scripts.keybindsMenu

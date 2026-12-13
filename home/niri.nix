@@ -455,13 +455,16 @@
         ];
       };
 
-      # Colour picker: click any pixel, its #rrggbb lands on the clipboard
-      # and a notification shows hex + rgb(). Escape cancels silently. See
-      # config.my.scripts.pickColor in the let block. Absolute store path so the bind doesn't
-      # depend on niri's spawn PATH.
+      # Colour picker: Noctalia v5.7 native zoomable loupe, copies #rrggbb to
+      # the clipboard across compositors (replaces the custom pick-color /
+      # hyprpicker wrapper).
       "Mod+Alt+C" = {
         _props.hotkey-overlay-title = "Colour Picker";
-        spawn = "${config.my.scripts.pickColor}/bin/pick-color";
+        spawn = [
+          "noctalia"
+          "msg"
+          "color-pick"
+        ];
       };
 
       # Dictation has no niri bind: it is hold-Right-Ctrl, read by voxtype's

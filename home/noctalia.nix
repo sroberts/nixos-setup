@@ -65,6 +65,9 @@
       # Noctalia default — see `[bar.main]` in the upstream example.toml for
       # the full option list.
       bar.main = {
+        # Keep the bar on the top layer during fullscreen windows and promote
+        # it alongside attached panels to overlay when opened (v5.6+).
+        layer = "auto";
         margin_ends = 0;
         margin_edge = 0;
         radius = 0;
