@@ -96,10 +96,6 @@
     # Umbriel searchable keybind cheatsheet (Mod+Shift+/ and system-menu);
     # on PATH too so `keybinds-menu` can be invoked from a shell.
     config.my.scripts.keybindsMenu
-    # Region picker for the screen recorder's `region` source
-    # (Super+Alt+Shift+R). The noctalia/screen_recorder plugin shells out to
-    # `slurp` on PATH.
-    slurp
     cava
     xwayland-satellite
 
