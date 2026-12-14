@@ -695,25 +695,33 @@ in
       # matching lid event once at startup if the lid is already closed.
       events.lid_close = "${config.programs.noctalia.package}/bin/noctalia msg session lock";
 
-      input.touchpad = {
-        tap = true;
-        natural_scroll = true;
-        disable_while_typing = true;
-        # Undocked laptop ergonomics: 3-finger vertical swipes move between
-        # workspaces (horizontal disabled to prevent accidental triggers),
-        # 4-finger up opens workspace overview, 4-finger down opens live spread.
-        gestures = {
-          three_finger = {
-            up = "workspaces";
-            down = "workspaces";
-            left = "none";
-            right = "none";
-          };
-          four_finger = {
-            up = "overview";
-            down = "overview_spread";
-            left = "none";
-            right = "none";
+      input = {
+        # Move the cursor to the center of the focused window on keyboard focus
+        # changes, keyboard window moves, and Noctalia v5.7+ window-switcher
+        # activation (Noctalia stopped warping the pointer itself in v5.7.0 and
+        # defers to Umbriel's `[input.cursor] follows_focus`).
+        cursor.follows_focus = true;
+
+        touchpad = {
+          tap = true;
+          natural_scroll = true;
+          disable_while_typing = true;
+          # Undocked laptop ergonomics: 3-finger vertical swipes move between
+          # workspaces (horizontal disabled to prevent accidental triggers),
+          # 4-finger up opens workspace overview, 4-finger down opens live spread.
+          gestures = {
+            three_finger = {
+              up = "workspaces";
+              down = "workspaces";
+              left = "none";
+              right = "none";
+            };
+            four_finger = {
+              up = "overview";
+              down = "overview_spread";
+              left = "none";
+              right = "none";
+            };
           };
         };
       };
@@ -837,6 +845,9 @@ in
           hide_when_empty = true;
           proportional_size = true;
           modal = false;
+          # Keep GUI apps and links launched from the drop-down terminal out of
+          # the scratchpad so they open on the active workspace underneath.
+          capture_launches = false;
         }
       ];
 

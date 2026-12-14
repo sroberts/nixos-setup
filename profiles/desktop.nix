@@ -421,19 +421,41 @@ in
   # no polkit agent of its own, leaving Noctalia's native one uncontested.
   programs.umbriel.enable = true;
 
-  # noctalia-greeter on tty1 — a Quickshell-based login screen that mirrors
-  # Noctalia Shell's palette/wallpaper (imperative sync via Settings → Shell →
-  # Security → Noctalia Greeter → Sync Now — see TODO.md). The greeter's
-  # NixOS module sets services.greetd.enable + default_session.command with
-  # mkDefault, so no explicit greetd block is needed here.
+  # noctalia-greeter on tty1 — login screen mirroring Noctalia Shell's active
+  # wallpaper, Material You palette, font, corner radius, and monitor layout.
+  # The greeter's NixOS module sets services.greetd.enable +
+  # default_session.command with mkDefault, so no explicit greetd block is
+  # needed here.
+  #   - passwordless-sync-users: narrow Polkit rule allowing `sroberts` in an
+  #     active local session to run `noctalia-greeter-apply-appearance --sync`
+  #     without a password prompt (paired with `shell.greeter_sync.auto_sync`
+  #     in home/noctalia.nix).
+  #   - appearance.scheme = "Synced": reads the synced palette/wallpaper from
+  #     /var/lib/noctalia-greeter/sync.toml. Palette and wallpaper are
+  #     deliberately omitted here so greeter.toml never shadows live Sync
+  #     updates when the wallpaper changes.
+  #   - cursor.theme = "Adwaita": matches the desktop's Adwaita cursor theme.
   #   - keyboard.layout: greeter runs before the session's input config, so
   #     the layout has to be told explicitly.
   services.displayManager.noctalia-greeter = {
     enable = true;
-    # No auth.allow_empty_password: it existed for pam_fprintd's empty reply
-    # after a finger match, and the greeter is password-only now (see the
-    # login.fprintAuth comment above).
-    settings.keyboard.layout = "us";
+    passwordless-sync-users = [ "sroberts" ];
+    settings = {
+      user.default = "sroberts";
+      appearance = {
+        scheme = "Synced";
+        theme_mode = "dark";
+        scheme_selector_position = "hidden";
+      };
+      cursor = {
+        theme = "Adwaita";
+        size = 24;
+      };
+      # No auth.allow_empty_password: it existed for pam_fprintd's empty reply
+      # after a finger match, and the greeter is password-only now (see the
+      # login.fprintAuth comment above).
+      keyboard.layout = "us";
+    };
   };
 
   # Polkit auth agent: Noctalia's native one (programs.noctalia.settings.shell
@@ -509,11 +531,13 @@ in
   services.accounts-daemon.enable = true;
   programs.dconf.enable = true;
 
-  # gvfs + udisks2 — required at the system level for Luciole's Trash,
-  # thumbnails, remote mounts (SFTP/SMB/WebDAV), and removable-drive mounting
-  # in the sidebar. Without them those features degrade quietly.
+  # gvfs + udisks2 + usbmuxd — required at the system level for Luciole's
+  # Trash, thumbnails, remote mounts (SFTP/SMB/WebDAV), removable-drive
+  # mounting in the sidebar, and iPhone/iPad file transfers via GVfs AFC
+  # (Luciole v1.1.0+; nixpkgs' gvfs already links libimobiledevice).
   services.gvfs.enable = true;
   services.udisks2.enable = true;
+  services.usbmuxd.enable = true;
 
   ############################################################
   # Non-Nix dynamic binaries (mise / pre-built toolchains)
