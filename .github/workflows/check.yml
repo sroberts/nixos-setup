@@ -40,7 +40,7 @@ jobs:
       # derivation is fetchFromGitHub, so this downloads the niri repo and
       # stops there. niri-flake didn't need this because it shipped cargoDeps
       # precomputed.
-      - name: nix flake check (eval + treefmt: nixfmt, statix, deadnix)
+      - name: "nix flake check (eval + treefmt: nixfmt, statix, deadnix)"
         run: nix flake check --show-trace
 
       # Evaluate every discovered host's system closure (drvPath only, no
