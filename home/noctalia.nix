@@ -102,6 +102,7 @@
           "tray"
           "notifications"
           "clipboard"
+          "color_picker"
           "network"
           "bluetooth"
           "battery"
@@ -143,6 +144,7 @@
       widget.media = {
         hide_when_no_media = true;
         hide_when_idle = true;
+        circular_album_art = true;
       };
 
       # Weather + where-am-I. v5 moved the unit under [weather]; [location]
@@ -364,6 +366,14 @@
       # this is the only one on the PolicyKit1 bus.
       shell.polkit_agent = true;
 
+      # Automatically push wallpaper, Material You palette, theme mode, font,
+      # and monitor layout to noctalia-greeter whenever they change. Paired
+      # with `passwordless-sync-users = [ "sroberts" ]` in profiles/desktop.nix
+      # so sync runs silently without a Polkit prompt; run
+      # `noctalia msg greeter-sync` once after the first switch to seed
+      # /var/lib/noctalia-greeter/sync.toml immediately.
+      shell.greeter_sync.auto_sync = true;
+
       # Idle escalation, native to Noctalia's idle manager. Named behaviors
       # under [idle.behavior.*]: a 10-min lock, then suspend-then-hibernate at
       # 15 min. The lock uses the NATIVE `action = "lock"`. Do not write
@@ -441,11 +451,17 @@
   };
 
   # Luciole — Noctalia's native Wayland file manager (replaces Nautilus).
-  # Uses built-in defaults (GUI tweaks save to ~/.config/luciole/settings.toml
-  # and never collide with declarative config.toml; terminal falls back to
+  # Base defaults live in declarative config.toml (GUI tweaks save separately
+  # to ~/.config/luciole/settings.toml and win on top; terminal falls back to
   # $TERMINAL = "ghostty"; palette comes from Noctalia's `luciole` template at
   # ~/.config/luciole/colors.toml).
-  programs.luciole.enable = true;
+  programs.luciole = {
+    enable = true;
+    settings.browser = {
+      date_format = "friendly";
+      time_format = "12h";
+    };
+  };
 
   # The idle escalation is driven entirely by Noctalia's own idle manager,
   # configured declaratively via programs.noctalia.settings.idle.behavior above:

@@ -74,8 +74,25 @@
       # Claude Code's URL handler (claude-cli://...) — preserved from the
       # runtime mimeapps.list so `claude` URL launches still work.
       "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
-      # Default file manager (`xdg-open <dir>`, browser "Show in folder").
+      # Default file manager (`xdg-open <dir>`, browser "Show in folder") and
+      # archive handler (Luciole v1.1.0+ browses and drag-extracts archives
+      # natively).
       "inode/directory" = "dev.noctalia.luciole.desktop";
+      "application/zip" = "dev.noctalia.luciole.desktop";
+      "application/x-tar" = "dev.noctalia.luciole.desktop";
+      "application/x-7z-compressed" = "dev.noctalia.luciole.desktop";
+      "application/vnd.rar" = "dev.noctalia.luciole.desktop";
+      "application/x-rar" = "dev.noctalia.luciole.desktop";
+      "application/x-rar-compressed" = "dev.noctalia.luciole.desktop";
+      "application/x-compressed-tar" = "dev.noctalia.luciole.desktop";
+      "application/x-bzip2-compressed-tar" = "dev.noctalia.luciole.desktop";
+      "application/x-bzip-compressed-tar" = "dev.noctalia.luciole.desktop";
+      "application/x-xz-compressed-tar" = "dev.noctalia.luciole.desktop";
+      "application/x-zstd-compressed-tar" = "dev.noctalia.luciole.desktop";
+      "application/gzip" = "dev.noctalia.luciole.desktop";
+      "application/x-bzip2" = "dev.noctalia.luciole.desktop";
+      "application/x-xz" = "dev.noctalia.luciole.desktop";
+      "application/zstd" = "dev.noctalia.luciole.desktop";
     };
   };
 }

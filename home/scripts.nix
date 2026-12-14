@@ -498,6 +498,7 @@ let
           "Screensaver" "Start the screensaver now (any key exits)" \
           "Show keybinds" "Compositor hotkey overlay (also Mod+Shift+/)" \
           "Power profile" "Currently: $profile" \
+          "Night light" "Override colour temperature or toggle schedule" \
           "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
           "Run backup now" "restic to the USB drive (asks for admin auth)" \
           "Open nixos-setup" "Terminal in ~/nixos-setup" \
@@ -533,6 +534,52 @@ let
               notify "Power profile: $new"
               ;;
             *) notify "Unknown power profile: $new" ;;
+          esac
+          ;;
+        "Night light")
+          # Manual temperature overrides (Noctalia v5.7+ nightlight-temperature-set
+          # / nightlight-temperature-clear) plus schedule/forced toggles.
+          nl=$(
+            printf '%s\t%s\n' \
+              "Auto (clear override)" "Return to scheduled or forced temperature" \
+              "Warm (3500K)" "Deep warm tint" \
+              "Evening (4000K)" "Standard night temperature" \
+              "Neutral (5000K)" "Mild warm tint" \
+              "Daylight (6500K)" "Neutral daylight" \
+              "Toggle schedule" "Enable or disable night light schedule" \
+              "Toggle forced mode" "Force night light on or off" |
+              pick "Night light"
+          ) || exit 0
+          case "$nl" in
+            "Auto (clear override)")
+              noctalia msg nightlight-temperature-clear
+              notify "Night light: auto"
+              ;;
+            "Warm (3500K)")
+              noctalia msg nightlight-temperature-set 3500
+              notify "Night light: 3500K"
+              ;;
+            "Evening (4000K)")
+              noctalia msg nightlight-temperature-set 4000
+              notify "Night light: 4000K"
+              ;;
+            "Neutral (5000K)")
+              noctalia msg nightlight-temperature-set 5000
+              notify "Night light: 5000K"
+              ;;
+            "Daylight (6500K)")
+              noctalia msg nightlight-temperature-set 6500
+              notify "Night light: 6500K"
+              ;;
+            "Toggle schedule")
+              noctalia msg nightlight-toggle
+              notify "Night light schedule toggled"
+              ;;
+            "Toggle forced mode")
+              noctalia msg nightlight-force-toggle
+              notify "Night light forced mode toggled"
+              ;;
+            *) notify "Unknown night light option: $nl" ;;
           esac
           ;;
         "Toggle keep-awake")
