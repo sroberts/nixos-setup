@@ -735,19 +735,12 @@ in
       # to 1.0 instead of guessing from DPI, so the Framework 13 2.8K panel
       # (2880x1920) sets `scale = 2.0` explicitly to land on the same 1440x960
       # logical size and bottom-aligned y = 480 offset next to the Dell.
-      #
-      # Per-output layouts lean into Umbriel's multi-layout support: the wide
-      # 32" Dell stays on scrolling ribbons, while the compact 13.5" Framework
-      # panel defaults to dwindle tiling so windows fill the screen cleanly
-      # without horizontal scrolling (any workspace can still flip on the fly
-      # with Mod+Alt+T, the `manage` submap, or the Noctalia companion widget).
       output = {
         "Dell Inc. DELL P3221D C57ZQ83" = {
           position = [
             0
             0
           ];
-          layout.mode = "scrolling";
         };
         "BOE NE135A1M-NY1 Unknown" = {
           scale = 2.0;
@@ -755,11 +748,14 @@ in
             2560
             480
           ];
-          layout.mode = "dwindle";
         };
       };
 
+      # Default every output to scrolling ribbons (any workspace can still flip
+      # on the fly with Mod+Alt+T, the `manage` submap, or the Noctalia
+      # companion widget).
       layout = {
+        mode = "scrolling";
         extent_presets = [
           0.333
           0.5
