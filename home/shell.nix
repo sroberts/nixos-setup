@@ -141,7 +141,7 @@
   # so our read-only home-manager symlink is never materialized/clobbered
   # (that clobber is exactly what broke the first v5 rebuild). Under
   # theme.wallpaper_scheme = "m3-monochrome" the generated palette stays
-  # grayscale, matching the zellij/nvim mono aesthetic. font stays declarative.
+  # grayscale, matching the nvim mono aesthetic. font stays declarative.
   programs.ghostty = {
     enable = true;
     settings = {
@@ -179,32 +179,6 @@
           defaultFgColor = [ "#aaaaaa" ];
         };
       };
-    };
-  };
-
-  # zellij — terminal multiplexer. Noctalia owns the palette via its community
-  # `zellij` template (enabled in community_ids above), which renders
-  # ~/.config/zellij/themes/noctalia.kdl from the live palette. The theme it
-  # declares inside that file is named `noctalia`, which is what `theme` below
-  # selects.
-  #
-  # This template needs no writable-config workaround (unlike bat/starship):
-  # it only writes a NEW file under themes/, has no apply.sh, and its one
-  # post_hook — `touch config.kdl`, to nudge zellij's auto-reload — is
-  # commented out upstream. So home-manager can keep owning config.kdl as a
-  # read-only store symlink without colliding.
-  #
-  # This replaces a hardcoded `noctalia-mono` theme that was pinned to the
-  # m3-monochrome greys and no longer matched anything once the palette went
-  # back to wallpaper-derived.
-  #
-  # enableZshIntegration is intentionally OFF — upstream's hook auto-attaches
-  # on every new shell, which is too invasive. Invoke `zellij` manually.
-  programs.zellij = {
-    enable = true;
-    settings = {
-      theme = "noctalia";
-      default_layout = "compact";
     };
   };
 

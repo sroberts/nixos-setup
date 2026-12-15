@@ -245,7 +245,6 @@
             "neovim"
             "obsidian"
             "zed"
-            "zellij"
             "discord"
             "steam"
             # Community (not builtin) since v5. Its apply.sh injects
