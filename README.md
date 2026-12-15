@@ -4,22 +4,25 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 
 ### Hosts
 
-- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen 7040) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`) — Headless Raspberry Pi 4 server running [Outpost](https://github.com/sroberts/outpost) (`modules/outpost.nix`) for self-hosted services behind Tailscale + Outpost's login gateway. See `hosts/sjr-outpost/README.md`.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, niri, umbriel, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`) and auto-discovers every host under `hosts/` (no host or arch hardcoded). |
+| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, treefmt-nix, niri, umbriel, luciole, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`), auto-discovers every host under `hosts/`, and exports `formatter`, `checks`, and devShell `templates`. |
+| `treefmt.nix` | Repo-wide formatter and lint config (`deadnix`, `statix`, `nixfmt`) invoked by bare `nix fmt` and `nix flake check`. |
 | `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, Avahi `.local` resolution, `zsh`, the `sroberts` user, core CLI utilities. |
-| `profiles/desktop.nix` | Desktop/laptop stack: `systemd-boot`, 6.18 LTS kernel, lid/hibernation, PipeWire, Bluetooth, `fprintd`, niri + Umbriel + noctalia-greeter, Docker, Ollama, GUI apps, USB restic backups, and full `home.nix`. |
+| `profiles/desktop.nix` | Hardware-agnostic desktop/laptop stack: `systemd-boot`, lid/hibernation, default `power-profiles-daemon`, PipeWire, Bluetooth, niri + Umbriel + noctalia-greeter, Docker, Ollama models, GUI apps, USB restic backups, and `home.nix`. |
 | `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS publishing, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
 | `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
-| `home.nix` | Desktop user-level (home-manager): CLI tools, shell, Noctalia config, niri + Umbriel input/outputs/binds, dual-compositor helpers, activation hooks. Imported by `profiles/desktop.nix`. |
+| `home.nix` + `home/` | Desktop user-level (home-manager): thin `home.nix` entrypoint importing modular feature files under `home/` (`niri.nix`, `umbriel.nix`, `noctalia.nix`, `scripts.nix`, `shell.nix`, `ai.nix`, `webapps.nix`, `screensaver.nix`, `packages.nix`, `activation.nix`, `options.nix`). |
+| `pkgs/` | Standalone `callPackage` derivations (`qq`, `tally`, `herdr-core`, `herdr-app`, `voxtype-parakeet-model`). |
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
 | `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |
-| `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, host-specific services/swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
+| `modules/umbriel-validate.nix` | Home Manager shared module that runs `umbriel config validate -c` at build time whenever `programs.umbriel` is enabled. |
+| `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, hardware/host-specific settings & swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
 | `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine. |
 | `flake.lock` | Pins every input to a specific commit. Generated on first build, then committed. |
 | `INSTALL.md` | Single canonical install runbook (partition → encrypt → install → verify) plus rationale, gotchas, and migration notes. |
@@ -28,7 +31,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | `canary.md` | Canarytokens runbook: minting tokens at `canarytokens.org/nest/`, seeding `/etc/canary/` with `sudo canary-setup`, verifying, and rotating. |
 | `hosts/README.md` | Per-host layout and the runbook for standing up a new machine. |
 | `CONTRIBUTING.md` | Branch/PR workflow, the per-merge checks, and what gets a PR rejected. |
-| `CLAUDE.md` | Context for Claude Code; useful for humans too. |
+| `CLAUDE.md` / `AGENTS.md` | Agent quick-start, rules, high-leverage gotchas, at-a-glance host state, and deeper architecture notes (`AGENTS.md` symlinks to `CLAUDE.md`). |
 
 ## Where to start
 
@@ -52,8 +55,14 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 Substitute `<host>` for the directory name under `hosts/` (`sjr-fw13`, `sjr-outpost`). `nix flake show` lists every host the flake exposes.
 
 ```bash
-# Apply a config change you just made
+# Apply a config change you just made (nh shows a package diff before elevating)
+nh os switch
+# or directly:
 sudo nixos-rebuild switch --flake .#<host>
+
+# Format and lint the whole repo (treefmt: nixfmt, statix, deadnix)
+nix fmt
+nix flake check
 
 # Try a change without making it the default boot generation
 sudo nixos-rebuild test --flake .#<host>
@@ -85,9 +94,9 @@ After every config edit you intend to keep: `git add -A && git commit`. The repo
 
 ## First-time-on-this-machine prep
 
-1. **Set your git identity in `home.nix`** if it isn't already — `programs.git.settings.user.{name,email}`. The committed values are mine (Scott J Roberts + GitHub no-reply); change if you're someone else.
+1. **Set your git identity in `home/shell.nix`** if it isn't already — `programs.git.settings.user.{name,email}`. The committed values are mine (Scott J Roberts + GitHub no-reply); change if you're someone else.
 2. **Commit `flake.lock`** after the first build, so the next install reproduces the same input versions.
-3. Work through `~/TODO.md` (auto-generated on first activation) — credentials, firmware update, Ollama model pulls, etc. These genuinely can't be declared.
+3. Work through `~/TODO.md` (auto-generated on first activation) — credentials, firmware updates, etc. These genuinely can't be declared.
 
 ## When something breaks
 
