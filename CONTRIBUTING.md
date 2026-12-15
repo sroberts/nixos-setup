@@ -22,8 +22,8 @@ Run these before pushing. CI (`.github/workflows/check.yml`) runs the same
 three on every PR and push to `main`:
 
 ```bash
-nix flake check --no-build --show-trace          # flake evaluates, outputs well-formed
-git ls-files '*.nix' | xargs nix fmt            # nixfmt; bare `nix fmt` formats nothing
+nix fmt                                          # treefmt-nix: nixfmt + statix + deadnix
+nix flake check --show-trace                     # flake eval + formatting/lint check
 nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath
 ```
 
