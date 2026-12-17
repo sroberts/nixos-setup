@@ -97,6 +97,19 @@
   services.power-profiles-daemon.enable = true;
   services.tlp.enable = false;
 
+  # Cap battery charge at 80% via framework-laptop-kmod's sysfs threshold to
+  # preserve battery health while mostly docked. Both udev (for cold boot /
+  # module load) and tmpfiles `w` (immediate effect on `nh os switch` without
+  # rebooting; silently no-ops if BAT1 isn't present yet) apply the cap.
+  # Temporary 100% top-ups before travel can still be set via
+  # `sudo framework-tool-tui` (or writing 100 to the sysfs path).
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="BAT1", ATTR{charge_control_end_threshold}="80"
+  '';
+  systemd.tmpfiles.rules = [
+    "w /sys/class/power_supply/BAT1/charge_control_end_threshold - - - - 80"
+  ];
+
   # Goodix fingerprint reader. fprintd runs the daemon; the PAM hooks below
   # let it stand in for a password. Enroll once with `fprintd-enroll`.
   services.fprintd.enable = true;
