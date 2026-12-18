@@ -1,8 +1,9 @@
 # Installing NixOS + Noctalia on a Framework 13 AMD
 
 Single canonical runbook for installing this flake onto a fresh Framework 13
-AMD (Ryzen 7040). This is the install guide for the `sjr-fw13` host
-specifically; for any other machine, the shape is the same — base install →
+AMD (Ryzen AI 300 series; this machine is a Ryzen AI 5 340). This is the
+install guide for the `sjr-fw13` host specifically; for any other machine,
+the shape is the same — base install →
 `scripts/new-host.sh` → `nixos-rebuild` — but the hardware-specific bits
 (BIOS prep, `nixos-hardware` module, kernel floor, power daemon, hibernation
 sizing) change per box. Use this file as the template, and substitute the
@@ -43,8 +44,8 @@ Three facts drive the sequencing:
   booting system. Enabling Secure Boot in BIOS before keys are enrolled
   leaves you unbootable. Do it after this guide; see `secure-boot.md`.
 
-Plus: BIOS 3.05+ (else multi-watt standby drain), Secure Boot **off** during
-install, and `power-profiles-daemon` (not TLP) on Ryzen 7040.
+Plus: current BIOS (update with `fwupdmgr`), Secure Boot **off** during
+install, and `power-profiles-daemon` (not TLP) on Framework AMD.
 
 ---
 
@@ -54,8 +55,8 @@ install, and `power-profiles-daemon` (not TLP) on Ryzen 7040.
 |---|---|---|
 | Distro | NixOS unstable (26.05) | Tracks the Quickshell / niri-unstable ecosystem Noctalia builds on |
 | Channel mgmt | Flakes + home-manager | Reproducible; pins Noctalia / niri independently |
-| Hardware module | `nixos-hardware.nixosModules.framework-13-7040-amd` | Maintained quirks (lid wake, sensors, GPU) |
-| Power | `power-profiles-daemon` | Framework's official recommendation for Ryzen 7040; do NOT use TLP |
+| Hardware module | `nixos-hardware.nixosModules.framework-amd-ai-300-series` | Maintained quirks (phantom ACP blacklist, sensors, GPU, ppd, fwupd, fprintd) |
+| Power | `power-profiles-daemon` | Framework's official recommendation for its AMD laptops; do NOT use TLP |
 | Compositor | niri via `niri-nix` (BANanaD3V, `niri-unstable`) + Umbriel (`noctalia-dev/umbriel`), side-by-side | Pick either at login in `noctalia-greeter` (`F3`); both share Noctalia Shell and full helper-script/keybind parity |
 | Shell/UI | Noctalia v5 (Quickshell) via the `noctalia` flake + home-manager module | Faster updates than nixpkgs; run as a systemd user unit so `nixos-rebuild switch` restarts it cleanly instead of leaving a stale bar |
 | Greeter | `noctalia-greeter` on tty1 (its module sets up greetd) | Quickshell greeter that mirrors the shell's palette/wallpaper |
@@ -64,13 +65,13 @@ install, and `power-profiles-daemon` (not TLP) on Ryzen 7040.
 | Bootloader | systemd-boot → lanzaboote (post-install) | Layered Secure Boot signing; see `secure-boot.md` |
 | Dev environments | Per-project flake devShells loaded by direnv + nix-direnv (`nix flake init -t ~/nixos-setup#python` etc.); mise for global default toolchains | Project toolchains pinned by the project's own `flake.lock`, loaded on `cd`, nothing installed globally |
 
-If you have a Ryzen AI 300 (not 7040), swap the hardware module to
-`framework-amd-ai-300-series` in this host's `default.nix`. For
+If you have a Ryzen 7040 instead, swap the hardware module to
+`framework-13-7040-amd` in this host's `default.nix`. For
 non-Framework hardware (a workstation, NUC, ThinkPad, …), find the matching
 entry in [nixos-hardware](https://github.com/NixOS/nixos-hardware) and use
 that module instead; the rest of the flake is hardware-agnostic. Power on a
-non-Ryzen-7040 machine may also want a different default — TLP is the
-common choice outside the 7040 line.
+non-Framework machine may also want a different default — TLP is the
+common choice outside Framework AMD.
 
 ---
 
@@ -78,8 +79,8 @@ common choice outside the 7040 line.
 
 ### 1. BIOS
 
-Update BIOS to **3.05 or later** before installing — older firmware causes
-multi-watt standby drain on the 7040. Then in BIOS:
+Update BIOS to the latest release for your board before installing —
+Framework ships suspend and standby fixes in BIOS updates. Then in BIOS:
 
 1. Set a UEFI admin password.
 2. **Disable Secure Boot** in "Administer Secure Boot."
@@ -255,7 +256,7 @@ systemctl hibernate                # should power off fully, then restore on unl
 powerprofilesctl get
 systemctl status tlp 2>&1 | head -2
 
-# Kernel 6.12+ floor for Ryzen 7040
+# Kernel: pinned 6.18 LTS (Ryzen AI 300 needs 6.12+)
 uname -r
 
 # Firmware
@@ -357,7 +358,8 @@ it with `git revert` so the repo and running generation stay in sync.
    layout.
 3. **lmstudio is unfree** — `nixpkgs.config.allowUnfree = true` is mandatory
    (already set).
-4. **Ollama ROCm on Radeon 780M** is hit-or-miss. If you see crashes, swap
+4. **Ollama ROCm on Radeon 840M** is hit-or-miss (it needs
+   `rocmOverrideGfx = "11.5.0"`). If you see crashes, swap
    `services.ollama.package` to `pkgs.ollama` (CPU) or `pkgs.ollama-vulkan`.
    The older `services.ollama.acceleration = "rocm"` option was removed
    upstream; the working API is `services.ollama.package = pkgs.ollama-rocm`.
@@ -536,7 +538,7 @@ Known additional gotchas for this path:
 
 - [NixOS on the Framework Laptop 13 (Framework Guides)](https://guides.frame.work/Guide/NixOS+on+the+Framework+Laptop+13/400)
 - [NixOS Wiki — Hardware/Framework/Laptop 13](https://wiki.nixos.org/wiki/Hardware/Framework/Laptop_13)
-- [nixos-hardware framework-13-7040-amd module](https://github.com/NixOS/nixos-hardware/tree/master/framework/13-inch/7040-amd)
+- [nixos-hardware framework-amd-ai-300-series module](https://github.com/NixOS/nixos-hardware/tree/master/framework/13-inch/amd-ai-300-series)
 - [Noctalia shell (Quickshell-based)](https://github.com/noctalia-dev/noctalia-shell)
 - [noctalia-greeter (greetd greeter)](https://github.com/noctalia-dev/noctalia-greeter)
 - [niri-nix (BANanaD3V)](https://codeberg.org/BANanaD3V/niri-nix)

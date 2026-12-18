@@ -41,7 +41,7 @@ The repo is built to be cloned onto a fresh machine from the NixOS live ISO / SD
 | Hardware | Framework 13 AMD, **Ryzen AI 5 340 / Radeon 840M** (`gfx1152`), `framework-amd-ai-300-series` module. | `hosts/sjr-fw13/default.nix` |
 | Disk | Calamares layout (**not** LVM): ESP (`/boot`, vfat), LUKS2 ext4 root, separate LUKS2 swap unlocked in initrd as `boot.resumeDevice`. | `hosts/sjr-fw13/` |
 | Boot | `systemd-boot` (10 generations kept). Secure Boot (`lanzaboote`) is staged/commented out pending `sbctl` enrollment. | `profiles/desktop.nix`, `secure-boot.md` |
-| Kernel | Pinned to **6.18 LTS** (`linuxPackages_6_18`) after 7.3.0 froze on hibernate entry, with `framework-laptop-kmod` `.cer` override. | `hosts/sjr-fw13/default.nix` |
+| Kernel | Pinned to **6.18 LTS** (`linuxPackages_6_18`) after 7.3.0 froze on hibernate entry. Stock `framework-laptop-kmod` from the hardware module. | `hosts/sjr-fw13/default.nix` |
 | Sleep & power | Battery idle: screensaver 5m, lock 10m, screen off 11m, `suspend-then-hibernate` 15m (`HibernateDelaySec` 3h). AC idle: 15m/20m/21m, never sleeps. `power-profiles-daemon` (TLP off), `upower`, `fwupd`, `fstrim`, `framework-tool-tui`, `keepawake` (`Mod+Alt+I`). | `hosts/sjr-fw13/default.nix`, `profiles/desktop.nix`, `home/noctalia.nix`, `home/scripts.nix` |
 | Login & auth | `greetd` via `noctalia-greeter` (niri + Umbriel session picker). `fprintd` on `sudo`/`su`/`polkit-1`; **off** for `login` so typed passwords unlock GNOME keyring. | `hosts/sjr-fw13/default.nix`, `profiles/desktop.nix` |
 | Session | `niri` (`niri-nix`, `niri-unstable`) + `umbriel` (scrolling default on all outputs, build-time validation via `modules/umbriel-validate.nix`), Noctalia Shell **v5.7.0** (systemd user unit, pinned read-only plugins), `swayidle` (lid-close lock only), Luciole (files), Ghostty (terminal). | `flake.nix`, `home/niri.nix`, `home/umbriel.nix`, `home/noctalia.nix`, `modules/umbriel-validate.nix` |
@@ -56,7 +56,6 @@ Raspberry Pi 4 (`aarch64-linux`, headless). Mainline binary-cached LTS kernel (`
 
 ### Active workarounds with exit conditions
 
-- **`framework-laptop-kmod` signing `.cer` override** (`hosts/sjr-fw13/default.nix`) — drop once `nixpkgs#578004` lands.
 - **Hermes `patchelfUnstable` override** (`home/ai.nix`) — drop once `inputs.hermes-agent` builds cleanly with our nixpkgs' default `patchelf`.
 - **Ollama model holdbacks** (`profiles/desktop.nix`) — models requiring a newer Ollama than nixpkgs ships stay omitted until nixpkgs catches up.
 
@@ -184,7 +183,7 @@ Language toolchains are per-project, not global: a project carries its own `flak
 
 ### Power & hardware (Framework 13 / Ryzen AI 300 series)
 
-`hosts/sjr-fw13/default.nix` owns all Framework 13 AMD hardware specifics: `framework-amd-ai-300-series` from `nixos-hardware`, pinned 6.18 LTS kernel (+ `framework-laptop-kmod` cert fix), `power-profiles-daemon` with `tlp` explicitly disabled, `framework-tool-tui`, Goodix `fprintd` + PAM hooks, and `ollama-rocm` Radeon 840M (`gfx1152` → `11.5.0`) iGPU settings. `profiles/desktop.nix` stays hardware-agnostic (setting `power-profiles-daemon.enable = lib.mkDefault true`), and headless servers (`profiles/server.nix`) enable neither.
+`hosts/sjr-fw13/default.nix` owns all Framework 13 AMD hardware specifics: `framework-amd-ai-300-series` from `nixos-hardware`, pinned 6.18 LTS kernel, `framework-tool-tui`, Goodix `fprintd` PAM hooks, and `ollama-rocm` Radeon 840M (`gfx1152` → `11.5.0`) iGPU settings. The hardware module itself turns on `power-profiles-daemon` (so `tlp` stays off), `fprintd`, `fwupd`, `fstrim`, iio sensors, `amd_pstate=active`, `framework-laptop-kmod` and the `framework-tool` CLI, so the host does not repeat them. `profiles/desktop.nix` stays hardware-agnostic (setting `power-profiles-daemon.enable = lib.mkDefault true`), and headless servers (`profiles/server.nix`) enable neither.
 
 ## Editing patterns
 
