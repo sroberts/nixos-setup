@@ -48,15 +48,23 @@
       # samples whatever is actually behind the window (other columns, the
       # bar) instead of the wallpaper alone, which also keeps wallpaper-
       # coloured pixels out of the anti-aliased corners. Blur only shows
-      # through translucent surfaces: Ghostty's background-opacity
-      # (home/shell.nix) is what makes it visible in the terminal.
+      # through translucent surfaces; the Ghostty rule below supplies that.
       {
-        geometry-corner-radius = 12;
+        geometry-corner-radius = 10; # same as Umbriel appearance.corner_radius
         clip-to-geometry = true;
         background-effect = {
           blur = true;
           xray = false;
         };
+      }
+      # Ghostty translucency, matching Umbriel's Ghostty rule (opacity 0.92
+      # in home/umbriel.nix). Done per compositor rather than with Ghostty's
+      # background-opacity, which would stack with Umbriel's rule and dim
+      # the terminal twice there. The screensaver's app-id is different, so
+      # it stays solid black.
+      {
+        match._props.app-id._raw = ''r#"^(com\.mitchellh\.ghostty|dev\.sjr\.scratchpad-(term|monitor))$"#'';
+        opacity = 0.92;
       }
       {
         match._props.app-id._raw = ''r#"^dev\.sjr\.screensaver$"#'';
