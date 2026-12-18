@@ -47,12 +47,12 @@ render your hardware unbootable" — treat those, plus `--pd-reset/-disable/
 
 ## This machine
 
-`sjr-fw13` is a Framework 13 AMD (Ryzen 7040):
+`sjr-fw13` is a Framework 13 AMD (Ryzen AI 5 340, AI 300 series):
 
 - Power modes are `power-profiles-daemon` (`powerprofilesctl`), **not TLP** —
-  Framework's guidance for 7040, and the config disables TLP explicitly. Use
-  `framework_tool` only for what the daemon doesn't expose: fans, charge limit,
-  EC console.
+  Framework's guidance for its AMD laptops; the nixos-hardware module turns
+  ppd on, which keeps TLP off. Use `framework_tool` only for what the daemon
+  doesn't expose: fans, charge limit, EC console.
 - Options for Laptop 12/16 will not apply: `--expansion-bay`, `--tablet-mode`,
   `--touchscreen-enable`, `--rgbkbd`, `--haptic-intensity`, `--click-force`,
   `--stylus-battery`. Expect "not supported" rather than damage.
