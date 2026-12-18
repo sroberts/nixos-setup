@@ -161,6 +161,16 @@ let
       binds."Mod+Shift+Return" = noRepeat "scratchpad-toggle term";
     }
     {
+      title = "System monitor scratchpad (btop)";
+      category = "Scratchpad";
+      binds."Mod+Alt+B" = noRepeat "scratchpad-toggle monitor";
+    }
+    {
+      title = "Spotify scratchpad";
+      category = "Scratchpad";
+      binds."Mod+Alt+M" = noRepeat "scratchpad-toggle spotify";
+    }
+    {
       title = "Toggle stash scratchpad";
       category = "Scratchpad";
       binds."Mod+Grave" = noRepeat "scratchpad-toggle stash";
@@ -676,7 +686,11 @@ in
       include = {
         files = [
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/reveal/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/squash/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/cursor/trail/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/window/scanlines/effect.toml"
         ];
         optional.files = [ "noctalia.toml" ];
       };
@@ -686,7 +700,12 @@ in
       # deliberately omitted — no duplicate bars on rebuild.
       # `show_cheatsheet = false` matches niri's `hotkey-overlay.skip-at-startup`;
       # the cheatsheet is still one key away on Mod+Shift+Slash and the system menu.
-      general.show_cheatsheet = false;
+      # `xwayland_native_resolution = true` keeps remaining XWayland clients sharp
+      # on the 2.8K Framework panel (`scale = 2.0`) instead of 1x upscaling.
+      general = {
+        show_cheatsheet = false;
+        xwayland_native_resolution = true;
+      };
 
       # Lock on lid close on AC (same rationale as niri's switch-events.lid-close:
       # HandleLidSwitchExternalPower = "ignore" so swayidle's before-sleep never
@@ -798,10 +817,15 @@ in
       # Bundled GLSL effects (included above):
       #   - screen_cast = "vignette": local-only vignette framing the shared
       #     output during portal screen shares (in_capture defaults to false).
+      #   - cursor = "trail": Catmull-Rom pointer tail that fades out in 300 ms
+      #     and stops rendering when the pointer is still (0% idle GPU).
       # Border effects (e.g. `border = "pulse"`) are deliberately off: a
       # continuously animating border shader prevents Umbriel from idling and
       # holds the iGPU around ~70% even on a static desktop.
-      effects.screen_cast = "vignette";
+      effects = {
+        screen_cast = "vignette";
+        cursor = "trail";
+      };
 
       animation = {
         dialogs.dim = 0.3;
@@ -810,12 +834,25 @@ in
           blur = true;
           dim = 0.25;
         };
+        windows_in.effect = "reveal";
+        windows_out.effect = "reveal";
+        windows_move.effect = "squash";
         workspaces = {
           style = "reveal";
           effect = "workspace_wipe";
           duration_ms = 260;
           curve = "easeout";
         };
+      };
+
+      # Vimium-style home-row jump labels in overview + live spread, with
+      # titles, close buttons, and backdrop blur enabled explicitly.
+      overview = {
+        shortcuts = true;
+        shortcut_keys = "asdfghjklqwertyuiop";
+        titles = true;
+        close_buttons = true;
+        background_blur = true;
       };
 
       # Top-left hot corner opens the workspace overview after a brief dwell.
@@ -825,8 +862,11 @@ in
         action = "overview-open";
       };
 
-      # Scratchpads: `stash` for tucking arbitrary windows away (Mod+Grave),
-      # plus `term` for a persistent drop-down Ghostty shell (Mod+Shift+Return).
+      # Scratchpads:
+      #   - `stash`   (Mod+Grave)        : tuck arbitrary windows away
+      #   - `term`    (Mod+Shift+Return) : sticky drop-down Ghostty shell
+      #   - `monitor` (Mod+Alt+B)        : sticky btop system monitor
+      #   - `spotify` (Mod+Alt+M)        : sticky Spotify overlay
       # Declaring any [[scratchpad]] turns off Umbriel's implicit unnamed
       # scratchpad (and reserves the name `default`), so `stash` is declared
       # explicitly and named in the binds below.
@@ -841,20 +881,50 @@ in
           hide_when_empty = true;
           proportional_size = true;
           modal = false;
+          sticky = true;
           # Keep GUI apps and links launched from the drop-down terminal out of
           # the scratchpad so they open on the active workspace underneath.
+          capture_launches = false;
+        }
+        {
+          name = "monitor";
+          spawn_when_empty = "${lib.getExe config.programs.ghostty.package} --class=dev.sjr.scratchpad-monitor -e ${lib.getExe pkgs.btop}";
+          hide_when_empty = true;
+          proportional_size = true;
+          modal = false;
+          sticky = true;
+          capture_launches = false;
+        }
+        {
+          name = "spotify";
+          spawn_when_empty = "spotify";
+          hide_when_empty = true;
+          proportional_size = true;
+          modal = false;
+          sticky = true;
           capture_launches = false;
         }
       ];
 
       # Window rules combine in order. Includes Umbriel's stock Noctalia/portal
-      # floating rules, Umbriel-only Ghostty translucency+blur (leaving niri's
-      # Ghostty untouched), the drop-down terminal scratchpad, 1Password
-      # capture-blocking, and the fullscreen screensaver rule matching niri.
+      # floating rules, per-app scrolling ribbon widths, Umbriel-only Ghostty
+      # translucency+blur (leaving niri's Ghostty untouched), sticky scratchpad
+      # rules, 1Password capture-blocking, and the CRT-scanline screensaver rule.
       window_rule = [
         { blur = true; }
+        # Wide workspace apps open at 2/3 of the viewport so browsers, editors,
+        # and notes are immediately readable without hitting Mod+R first.
         {
-          match.app_id = "^(com\\.mitchellh\\.ghostty|dev\\.sjr\\.scratchpad-term)$";
+          match.app_id = "^([Cc]hromium(-browser)?|firefox|dev\\.zed\\.Zed|(md\\.obsidian\\.)?[Oo]bsidian|[Tt]ypora|herdr-app)$";
+          default_scrolling_extent = 0.667;
+        }
+        # Chat / comms apps default to a compact 1/3 ribbon column.
+        {
+          match.app_id = "^([Ss]lack|[Ss]ignal(-desktop)?|[Dd]iscord)$";
+          default_scrolling_extent = 0.333;
+        }
+        {
+          match.app_id = "^(com\\.mitchellh\\.ghostty|dev\\.sjr\\.scratchpad-(term|monitor))$";
           opacity = 0.92;
           blur = true;
         }
@@ -867,6 +937,22 @@ in
           };
         }
         {
+          match.app_id = "^dev\\.sjr\\.scratchpad-monitor$";
+          default_scratchpad = "monitor";
+          default_floating_size = {
+            width = 0.82;
+            height = 0.78;
+          };
+        }
+        {
+          match.app_id = "^[Ss]potify$";
+          default_scratchpad = "spotify";
+          default_floating_size = {
+            width = 0.78;
+            height = 0.78;
+          };
+        }
+        {
           match.app_id = "^1password$";
           block_capture = true;
         }
@@ -875,6 +961,7 @@ in
           default_fullscreen = true;
           default_focused = true;
           opacity = 1.0;
+          window_effect = "scanlines";
         }
         {
           match.app_id = "^dev\\.noctalia\\.Noctalia$";

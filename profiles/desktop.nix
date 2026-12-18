@@ -322,6 +322,11 @@ in
   # exact package via osConfig for `niri validate`, so it stays in sync.)
   programs.niri.package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri-unstable;
 
+  # Run Electron / Chromium apps natively on Wayland (via Ozone) instead of
+  # XWayland so Slack, Obsidian, Discord, Signal, Spotify, and Chromium render
+  # crisply at scale = 2.0 with native touchpad scrolling.
+  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+
   # Side-by-side Wayland compositor from the Noctalia ecosystem. Its NixOS
   # module registers `umbriel.desktop` in services.displayManager.sessionPackages
   # (so noctalia-greeter lists both Niri and Umbriel in its session picker / F3),
