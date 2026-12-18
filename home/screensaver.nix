@@ -395,6 +395,7 @@ let
           --title="screensaver $i"
           --gtk-single-instance=false
           --background=#000000
+          --background-opacity=1
           --font-size="''${sizes[$i]}"
           --window-padding-x=0 --window-padding-y=0
           --window-decoration=none

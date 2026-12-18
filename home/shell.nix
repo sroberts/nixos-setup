@@ -147,6 +147,10 @@
       theme = "noctalia";
       font-family = "JetBrainsMono Nerd Font";
       font-size = 11;
+      # Lets niri's background-effect blur (home/niri.nix window-rule) show
+      # through. The screensaver passes --background-opacity=1 on its own
+      # command line so its black stays solid.
+      background-opacity = 0.9;
     };
   };
 

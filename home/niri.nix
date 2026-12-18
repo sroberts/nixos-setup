@@ -43,10 +43,44 @@
     # Screensaver windows (config.my.screensaverAppId in the let block) open
     # fullscreen and focused; the launcher then moves one to each output.
     window-rule = [
+      # Every window: rounded corners clipped to the radius, plus niri 26.04+
+      # background blur. xray off, per Noctalia's niri guide, so the blur
+      # samples whatever is actually behind the window (other columns, the
+      # bar) instead of the wallpaper alone, which also keeps wallpaper-
+      # coloured pixels out of the anti-aliased corners. Blur only shows
+      # through translucent surfaces: Ghostty's background-opacity
+      # (home/shell.nix) is what makes it visible in the terminal.
+      {
+        geometry-corner-radius = 12;
+        clip-to-geometry = true;
+        background-effect = {
+          blur = true;
+          xray = false;
+        };
+      }
       {
         match._props.app-id._raw = ''r#"^dev\.sjr\.screensaver$"#'';
         open-fullscreen = true;
         open-focused = true;
+      }
+    ];
+    # Noctalia publishes blur regions for its own layer surfaces whenever
+    # ext-background-effect is available, so no rule is needed to turn blur
+    # ON for them. These rules only switch xray off (same reason as the
+    # window rule above) and opt the window switcher in, following the
+    # namespaces in Noctalia's docs/user/compositor-settings/niri.mdx.
+    # `niri msg layers` lists the live namespaces.
+    layer-rule = [
+      {
+        match._props.namespace._raw = ''r#"^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd)$"#'';
+        background-effect.xray = false;
+      }
+      {
+        match._props.namespace._raw = ''r#"^noctalia-window-switcher$"#'';
+        background-effect = {
+          blur = true;
+          xray = false;
+        };
       }
     ];
     input.touchpad = {
