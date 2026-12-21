@@ -496,6 +496,9 @@ let
           "Lock" "Lock the session now" \
           "Screensaver" "Start the screensaver now (any key exits)" \
           "Show keybinds" "Compositor hotkey overlay (also Mod+Shift+/)" \
+          "Displays" "Umbriel display arrangement, scale & refresh rate" \
+          "Notes" "Toggle Noctalia quick notes panel (or /nt in launcher)" \
+          "Wallpaper depth" "Manage foreground depth masks for desktop widgets" \
           "Power profile" "Currently: $profile" \
           "Night light" "Override colour temperature or toggle schedule" \
           "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
@@ -520,6 +523,15 @@ let
             umbriel) exec noctalia msg panel-toggle soul/umbriel-keybinds:panel ;;
             *) exec niri msg action show-hotkey-overlay ;;
           esac
+          ;;
+        "Displays")
+          exec noctalia msg panel-toggle prponkshe/umbriel-displays:panel
+          ;;
+        "Notes")
+          exec noctalia msg panel-toggle noctalia/notes:panel
+          ;;
+        "Wallpaper depth")
+          exec noctalia msg panel-toggle noctalia/wallpaper_depth:manager
           ;;
         "Power profile")
           # Through Noctalia rather than powerprofilesctl so its bar widget

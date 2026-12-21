@@ -12,8 +12,9 @@ AI coding agents.
 3. Verify locally before opening the PR (see *Checks* below). There is no
    test suite; the real gate is that the change **builds and works on a
    real machine**.
-4. Open a PR; the template lists the per-merge checks.
-5. Merge with a merge commit: `gh pr merge --merge`. This repo blocks
+4. Update `CHANGELOG.md` with a concise entry describing the change.
+5. Open a PR; the template lists the per-merge checks.
+6. Merge with a merge commit: `gh pr merge --merge`. This repo blocks
    squash and rebase merges.
 
 ## Checks
@@ -49,6 +50,8 @@ desktop comes back up.
 - **Secrets.** LUKS *UUIDs* are identifiers and are fine to commit; tokens,
   passphrases, and keys are not. Don't add this repo as a flake input —
   that would force a token into `nix.settings.access-tokens`.
+- **Missing changelog entry.** Every PR must update `CHANGELOG.md` before
+  merging.
 - **Stale comments or docs.** If you rename an option or swap a component,
   update `CLAUDE.md`, `README.md`, and `INSTALL.md` in the same PR.
   Out-of-date guidance actively misleads the next reader.
