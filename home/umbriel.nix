@@ -646,7 +646,6 @@ in
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/reveal/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/squash/effect.toml"
-          "${osConfig.programs.umbriel.package}/share/umbriel/effects/cursor/trail/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/window/scanlines/effect.toml"
         ];
@@ -775,15 +774,10 @@ in
       # Bundled GLSL effects (included above):
       #   - screen_cast = "vignette": local-only vignette framing the shared
       #     output during portal screen shares (in_capture defaults to false).
-      #   - cursor = "trail": Catmull-Rom pointer tail that fades out in 300 ms
-      #     and stops rendering when the pointer is still (0% idle GPU).
       # Border effects (e.g. `border = "pulse"`) are deliberately off: a
       # continuously animating border shader prevents Umbriel from idling and
       # holds the iGPU around ~70% even on a static desktop.
-      effects = {
-        screen_cast = "vignette";
-        cursor = "trail";
-      };
+      effects.screen_cast = "vignette";
 
       animation = {
         dialogs.dim = 0.3;
