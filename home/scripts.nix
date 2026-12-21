@@ -460,7 +460,6 @@ let
       osConfig.programs.umbriel.package
       config.programs.ghostty.package
       osConfig.services.power-profiles-daemon.package
-      config.my.scripts.keybindsMenu
       config.my.scripts.screensaver
       pkgs.systemd
       pkgs.util-linux # mountpoint
@@ -518,7 +517,7 @@ let
           ;;
         "Show keybinds")
           case "$comp" in
-            umbriel) exec keybinds-menu ;;
+            umbriel) exec noctalia msg panel-toggle soul/umbriel-keybinds:panel ;;
             *) exec niri msg action show-hotkey-overlay ;;
           esac
           ;;
