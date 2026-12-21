@@ -78,6 +78,17 @@ in
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
+  # Silent graphical boot: vendor logo + Plymouth LUKS passphrase prompt
+  # transitioning smoothly into noctalia-greeter without scrolling kernel text.
+  boot.plymouth.enable = true;
+  boot.consoleLogLevel = 3;
+  boot.kernelParams = [
+    "quiet"
+    "splash"
+    "udev.log_level=3"
+    "rd.udev.log_level=3"
+  ];
+
   # Kernel selection is host-specific (e.g. hosts/sjr-fw13 pins 6.18 LTS for
   # AMD S4 hibernation stability and patches framework-laptop-kmod).
 
