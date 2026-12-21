@@ -1,9 +1,10 @@
 # Umbriel Wayland compositor configuration (side-by-side with niri).
 #
 # Keybinds are declared once in `bindEntries` below and drive BOTH
-# `programs.umbriel.settings.keybinds` and `my.scripts.keybindsMenu` (the
-# searchable `noctalia dmenu` cheatsheet on Mod+Shift+/), so the cheat sheet
-# cannot drift from the active compositor binds.
+# `programs.umbriel.settings.keybinds` and the `# Umbriel Config GUI keybind
+# groups:` header comment consumed by Noctalia's `soul/umbriel-keybinds`
+# hotkey overlay panel (Mod+Shift+/), so the overlay's category cards cannot
+# drift from the active compositor binds.
 {
   config,
   lib,
@@ -33,38 +34,12 @@ let
     submap = "reset";
   };
 
-  prettyKey =
-    key:
-    lib.replaceStrings
-      [
-        "Mod+"
-        "Slash"
-        "Grave"
-        "BracketLeft"
-        "BracketRight"
-        "Period"
-        "Minus"
-        "Equal"
-        "Escape"
-      ]
-      [
-        "Super+"
-        "/"
-        "`"
-        "["
-        "]"
-        "."
-        "-"
-        "="
-        "Esc"
-      ]
-      key;
-
-  # Single source of truth for Umbriel keybinds + keybinds-menu rows.
+  # Single source of truth for Umbriel keybinds and their overlay categories.
   # Each entry carries `binds` (merged into programs.umbriel.settings.keybinds)
-  # and optionally `title` + `category` (+ `keys` override for grouped/aliased
-  # binds) to emit a row in `keybinds-menu`. Entries without `title` stay active
-  # in Umbriel while staying out of the cheatsheet (e.g. F-row media keys).
+  # and optionally `category` (emitted into the `# Umbriel Config GUI keybind
+  # groups:` header comment read by Noctalia's `soul/umbriel-keybinds` panel).
+  # Entries without `category` stay active in Umbriel under Ungrouped (e.g.
+  # F-row media keys).
   bindEntries = [
     # ── Apps & Menus ────────────────────────────────────────────────────────
     {
@@ -92,9 +67,9 @@ let
       binds."Mod+Ctrl+E" = noRepeat "spawn noctalia msg panel-toggle launcher '/emo '";
     }
     {
-      title = "Keybinds cheatsheet";
+      title = "Keybinds overlay";
       category = "Apps & Menus";
-      binds."Mod+Shift+Slash" = noRepeat "spawn ${keybindsMenu}/bin/keybinds-menu";
+      binds."Mod+Shift+Slash" = noRepeat "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel";
     }
     {
       title = "Terminal (Ghostty)";
@@ -472,9 +447,14 @@ let
       );
     }
     {
+      title = "Window switcher";
+      category = "Overview";
+      binds."Mod+Tab" = noRepeat "spawn noctalia msg window-switcher";
+    }
+    {
       title = "Previous active workspace";
       category = "Workspaces";
-      binds."Mod+Tab" = "workspace-focus-last";
+      binds."Alt+Tab" = "workspace-focus-last";
     }
     {
       title = "Move column to next / prev workspace";
@@ -580,14 +560,6 @@ let
       category = "Capture";
       binds."Mod+Alt+C" = noRepeat "spawn noctalia msg color-pick";
     }
-    # Voxtype listens directly on evdev (no Umbriel bind), kept here so it
-    # appears in the searchable cheatsheet alongside compositor shortcuts.
-    {
-      title = "Voice dictation (hold to talk)";
-      keys = "Right Ctrl";
-      category = "Tools";
-      binds = { };
-    }
 
     # ── Session ─────────────────────────────────────────────────────────────
     {
@@ -636,30 +608,21 @@ let
     }
   ];
 
-  # Generated TSV rows for `noctalia dmenu --prompt "Keybinds"`:
-  # `<Title>\t<Shortcut · Category>` — one row per titled entry above.
-  keybindsTsv = pkgs.writeText "umbriel-keybinds.tsv" (
-    lib.concatMapStrings (
-      entry:
-      let
-        shortcut = entry.keys or (prettyKey (lib.head (builtins.attrNames entry.binds)));
-      in
-      "${entry.title}\t${shortcut} · ${entry.category}\n"
-    ) (builtins.filter (e: e ? title) bindEntries)
-  );
-
-  # Umbriel keybind cheatsheet (Mod+Shift+Slash, and "Show keybinds" in
-  # systemMenu when running Umbriel). Read-only: Enter or Escape exits 0.
-  keybindsMenu = pkgs.writeShellApplication {
-    name = "keybinds-menu";
-    runtimeInputs = [ config.programs.noctalia.package ];
-    text = ''
-      noctalia dmenu --prompt "Keybinds" < ${keybindsTsv} >/dev/null || true
-    '';
-  };
+  # Group metadata consumed by Noctalia's `soul/umbriel-keybinds` panel
+  # (lib/config.luau `GROUP_MARKER`), derived directly from `bindEntries` so
+  # every shortcut lands in its declared category card with zero duplication.
+  groupNames = lib.unique (map (e: e.category) (builtins.filter (e: e ? category) bindEntries));
+  groupAssignments = lib.foldl' (
+    acc: entry: if entry ? category then acc // lib.mapAttrs (_: _: entry.category) entry.binds else acc
+  ) { } bindEntries;
 in
 {
-  my.scripts.keybindsMenu = keybindsMenu;
+  my.umbriel.extraHeader = "# Umbriel Config GUI keybind groups: ${
+    builtins.toJSON {
+      groups = groupNames;
+      assignments = groupAssignments;
+    }
+  }";
 
   # Umbriel config — side-by-side compositor from the Noctalia ecosystem
   # (picked in noctalia-greeter via the session menu / F3). Mirrors the niri
@@ -678,21 +641,25 @@ in
 
     settings = {
       # Include Umbriel's bundled GLSL effects (`include.files`) alongside the
-      # optional ~/.config/umbriel/noctalia.toml written by Noctalia's builtin
-      # `umbriel` template. Keeping `include.optional.files` as this exact
-      # single-entry array lets Noctalia's apply.sh `cmp -s` short-circuit
-      # without touching the read-only HM store symlink (apply.sh leaves
-      # user-owned entries in `[include].files` untouched).
+      # writable `~/.config/umbriel/outputs.toml` (owned by the
+      # `prponkshe/umbriel-displays` plugin and seeded on first switch by
+      # `home.activation.umbrielOutputsSeed`) and `~/.config/umbriel/noctalia.toml`
+      # written by Noctalia's builtin `umbriel` template. Keeping
+      # `"noctalia.toml"` LAST in `include.optional.files` matches Noctalia's
+      # apply.sh `build_optional()` output byte-for-byte so `cmp -s`
+      # short-circuits without touching the read-only HM store symlink.
       include = {
         files = [
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/reveal/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/squash/effect.toml"
-          "${osConfig.programs.umbriel.package}/share/umbriel/effects/cursor/trail/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/window/scanlines/effect.toml"
         ];
-        optional.files = [ "noctalia.toml" ];
+        optional.files = [
+          "outputs.toml"
+          "noctalia.toml"
+        ];
       };
 
       # Noctalia runs as a systemd user unit bound to graphical-session.target
@@ -749,26 +716,11 @@ in
       # already on workspace 1) toggles back to the previously active workspace.
       workspaces.back_and_forth = true;
 
-      # Monitor layout matching niri above (make + model + serial, matching
-      # `umbriel outputs` Config name). Unlike niri, Umbriel defaults `scale`
-      # to 1.0 instead of guessing from DPI, so the Framework 13 2.8K panel
-      # (2880x1920) sets `scale = 2.0` explicitly to land on the same 1440x960
-      # logical size and bottom-aligned y = 480 offset next to the Dell.
-      output = {
-        "Dell Inc. DELL P3221D C57ZQ83" = {
-          position = [
-            0
-            0
-          ];
-        };
-        "BOE NE135A1M-NY1 Unknown" = {
-          scale = 2.0;
-          position = [
-            2560
-            480
-          ];
-        };
-      };
+      # Monitor layout lives in `~/.config/umbriel/outputs.toml` (included
+      # above via `include.optional.files` and seeded by
+      # `home.activation.umbrielOutputsSeed`) so `prponkshe/umbriel-displays`
+      # can persist live display changes without `[output.*]` here overriding
+      # them silently.
 
       # Default every output to scrolling ribbons (any workspace can still flip
       # on the fly with Mod+Alt+T, the `manage` submap, or the Noctalia
@@ -817,15 +769,10 @@ in
       # Bundled GLSL effects (included above):
       #   - screen_cast = "vignette": local-only vignette framing the shared
       #     output during portal screen shares (in_capture defaults to false).
-      #   - cursor = "trail": Catmull-Rom pointer tail that fades out in 300 ms
-      #     and stops rendering when the pointer is still (0% idle GPU).
       # Border effects (e.g. `border = "pulse"`) are deliberately off: a
       # continuously animating border shader prevents Umbriel from idling and
       # holds the iGPU around ~70% even on a static desktop.
-      effects = {
-        screen_cast = "vignette";
-        cursor = "trail";
-      };
+      effects.screen_cast = "vignette";
 
       animation = {
         dialogs.dim = 0.3;
@@ -1019,7 +966,8 @@ in
       ];
 
       # Generated from `bindEntries` above (single source of truth shared with
-      # `keybinds-menu`). Defining [keybinds] replaces Umbriel's built-in set.
+      # the `soul/umbriel-keybinds` group header). Defining [keybinds] replaces
+      # Umbriel's built-in set.
       keybinds = lib.foldl' (acc: entry: acc // entry.binds) { } bindEntries;
     };
   };

@@ -352,6 +352,30 @@
   # to a separate ~/.local/state/noctalia/settings.toml overrides file, so nothing
   # here needs to hand a mutable file to Noctalia the way v4 did.
 
+  # Seed writable ~/.config/umbriel/outputs.toml on first activation so
+  # `prponkshe/umbriel-displays` can update resolutions, refresh rates, scales,
+  # and monitor positions live without fighting a read-only Home Manager
+  # symlink. Included by ~/.config/umbriel/config.toml via
+  # `include.optional.files = [ "outputs.toml" "noctalia.toml" ]`.
+  home.activation.umbrielOutputsSeed = {
+    after = [ "writeBoundary" ];
+    before = [ ];
+    data = ''
+            DEST="''${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/outputs.toml"
+            if [ ! -f "$DEST" ]; then
+              ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$DEST")"
+              ${pkgs.coreutils}/bin/cat > "$DEST" <<'EOF'
+      [output."Dell Inc. DELL P3221D C57ZQ83"]
+      position = [0, 0]
+
+      [output."BOE NE135A1M-NY1 Unknown"]
+      position = [2560, 480]
+      scale = 2.0
+      EOF
+            fi
+    '';
+  };
+
   # Post-install TODO checklist
   home.activation.todoMd = {
     after = [ "writeBoundary" ];

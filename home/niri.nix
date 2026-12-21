@@ -423,8 +423,20 @@
       "Mod+Shift+8".move-column-to-workspace = 8;
       "Mod+Shift+9".move-column-to-workspace = 9;
 
-      # Previous workspace toggle
-      "Mod+Tab".focus-workspace-previous = [ ];
+      # Window switcher (Super+Tab) & previous workspace toggle (Alt+Tab),
+      # matching Umbriel.
+      "Mod+Tab" = {
+        _props = {
+          repeat = false;
+          hotkey-overlay-title = "Window switcher";
+        };
+        spawn = [
+          "noctalia"
+          "msg"
+          "window-switcher"
+        ];
+      };
+      "Alt+Tab".focus-workspace-previous = [ ];
 
       # Consume / expel
       "Mod+BracketLeft".consume-or-expel-window-left = [ ];

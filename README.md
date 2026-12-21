@@ -30,6 +30,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | `backup.md` | Backup runbook: how to run, verify, and restore from the restic snapshots on the USB drive. |
 | `canary.md` | Canarytokens runbook: minting tokens at `canarytokens.org/nest/`, seeding `/etc/canary/` with `sudo canary-setup`, verifying, and rotating. |
 | `hosts/README.md` | Per-host layout and the runbook for standing up a new machine. |
+| `CHANGELOG.md` | Chronological log of notable changes; updated in every PR before merge. |
 | `CONTRIBUTING.md` | Branch/PR workflow, the per-merge checks, and what gets a PR rejected. |
 | `CLAUDE.md` / `AGENTS.md` | Agent quick-start, rules, high-leverage gotchas, at-a-glance host state, and deeper architecture notes (`AGENTS.md` symlinks to `CLAUDE.md`). |
 

@@ -27,13 +27,22 @@ let
       cfg.settings
     else
       tomlFormat.generate "umbriel-config-raw.toml" cfg.settings;
+  extraHeader = lib.attrByPath [ "my" "umbriel" "extraHeader" ] "" config;
+  configToValidate =
+    if extraHeader == "" then
+      rawConfig
+    else
+      pkgs.runCommand "umbriel-config-with-header.toml" { } ''
+        printf '%s\n\n' ${lib.escapeShellArg extraHeader} > $out
+        cat ${rawConfig} >> $out
+      '';
 in
 {
   config = lib.mkIf (hasUmbriel && cfg.enable && cfg.settings != null && cfg.package != null) {
     xdg.configFile."umbriel/config.toml".source = lib.mkForce (
       pkgs.runCommand "umbriel-config.toml" { } ''
-        ${lib.getExe cfg.package} config validate -c ${rawConfig}
-        cp ${rawConfig} $out
+        ${lib.getExe cfg.package} config validate -c ${configToValidate}
+        cp ${configToValidate} $out
       ''
     );
   };
