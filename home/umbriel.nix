@@ -1,9 +1,10 @@
 # Umbriel Wayland compositor configuration (side-by-side with niri).
 #
 # Keybinds are declared once in `bindEntries` below and drive BOTH
-# `programs.umbriel.settings.keybinds` and `my.scripts.keybindsMenu` (the
-# searchable `noctalia dmenu` cheatsheet on Mod+Shift+/), so the cheat sheet
-# cannot drift from the active compositor binds.
+# `programs.umbriel.settings.keybinds` and the `# Umbriel Config GUI keybind
+# groups:` header comment consumed by Noctalia's `soul/umbriel-keybinds`
+# hotkey overlay panel (Mod+Shift+/), so the overlay's category cards cannot
+# drift from the active compositor binds.
 {
   config,
   lib,
@@ -33,38 +34,12 @@ let
     submap = "reset";
   };
 
-  prettyKey =
-    key:
-    lib.replaceStrings
-      [
-        "Mod+"
-        "Slash"
-        "Grave"
-        "BracketLeft"
-        "BracketRight"
-        "Period"
-        "Minus"
-        "Equal"
-        "Escape"
-      ]
-      [
-        "Super+"
-        "/"
-        "`"
-        "["
-        "]"
-        "."
-        "-"
-        "="
-        "Esc"
-      ]
-      key;
-
-  # Single source of truth for Umbriel keybinds + keybinds-menu rows.
+  # Single source of truth for Umbriel keybinds and their overlay categories.
   # Each entry carries `binds` (merged into programs.umbriel.settings.keybinds)
-  # and optionally `title` + `category` (+ `keys` override for grouped/aliased
-  # binds) to emit a row in `keybinds-menu`. Entries without `title` stay active
-  # in Umbriel while staying out of the cheatsheet (e.g. F-row media keys).
+  # and optionally `category` (emitted into the `# Umbriel Config GUI keybind
+  # groups:` header comment read by Noctalia's `soul/umbriel-keybinds` panel).
+  # Entries without `category` stay active in Umbriel under Ungrouped (e.g.
+  # F-row media keys).
   bindEntries = [
     # ── Apps & Menus ────────────────────────────────────────────────────────
     {
@@ -92,9 +67,9 @@ let
       binds."Mod+Ctrl+E" = noRepeat "spawn noctalia msg panel-toggle launcher '/emo '";
     }
     {
-      title = "Keybinds cheatsheet";
+      title = "Keybinds overlay";
       category = "Apps & Menus";
-      binds."Mod+Shift+Slash" = noRepeat "spawn ${keybindsMenu}/bin/keybinds-menu";
+      binds."Mod+Shift+Slash" = noRepeat "spawn noctalia msg panel-toggle soul/umbriel-keybinds:panel";
     }
     {
       title = "Terminal (Ghostty)";
@@ -580,14 +555,6 @@ let
       category = "Capture";
       binds."Mod+Alt+C" = noRepeat "spawn noctalia msg color-pick";
     }
-    # Voxtype listens directly on evdev (no Umbriel bind), kept here so it
-    # appears in the searchable cheatsheet alongside compositor shortcuts.
-    {
-      title = "Voice dictation (hold to talk)";
-      keys = "Right Ctrl";
-      category = "Tools";
-      binds = { };
-    }
 
     # ── Session ─────────────────────────────────────────────────────────────
     {
@@ -636,30 +603,21 @@ let
     }
   ];
 
-  # Generated TSV rows for `noctalia dmenu --prompt "Keybinds"`:
-  # `<Title>\t<Shortcut · Category>` — one row per titled entry above.
-  keybindsTsv = pkgs.writeText "umbriel-keybinds.tsv" (
-    lib.concatMapStrings (
-      entry:
-      let
-        shortcut = entry.keys or (prettyKey (lib.head (builtins.attrNames entry.binds)));
-      in
-      "${entry.title}\t${shortcut} · ${entry.category}\n"
-    ) (builtins.filter (e: e ? title) bindEntries)
-  );
-
-  # Umbriel keybind cheatsheet (Mod+Shift+Slash, and "Show keybinds" in
-  # systemMenu when running Umbriel). Read-only: Enter or Escape exits 0.
-  keybindsMenu = pkgs.writeShellApplication {
-    name = "keybinds-menu";
-    runtimeInputs = [ config.programs.noctalia.package ];
-    text = ''
-      noctalia dmenu --prompt "Keybinds" < ${keybindsTsv} >/dev/null || true
-    '';
-  };
+  # Group metadata consumed by Noctalia's `soul/umbriel-keybinds` panel
+  # (lib/config.luau `GROUP_MARKER`), derived directly from `bindEntries` so
+  # every shortcut lands in its declared category card with zero duplication.
+  groupNames = lib.unique (map (e: e.category) (builtins.filter (e: e ? category) bindEntries));
+  groupAssignments = lib.foldl' (
+    acc: entry: if entry ? category then acc // lib.mapAttrs (_: _: entry.category) entry.binds else acc
+  ) { } bindEntries;
 in
 {
-  my.scripts.keybindsMenu = keybindsMenu;
+  my.umbriel.extraHeader = "# Umbriel Config GUI keybind groups: ${
+    builtins.toJSON {
+      groups = groupNames;
+      assignments = groupAssignments;
+    }
+  }";
 
   # Umbriel config — side-by-side compositor from the Noctalia ecosystem
   # (picked in noctalia-greeter via the session menu / F3). Mirrors the niri
@@ -1019,7 +977,8 @@ in
       ];
 
       # Generated from `bindEntries` above (single source of truth shared with
-      # `keybinds-menu`). Defining [keybinds] replaces Umbriel's built-in set.
+      # the `soul/umbriel-keybinds` group header). Defining [keybinds] replaces
+      # Umbriel's built-in set.
       keybinds = lib.foldl' (acc: entry: acc // entry.binds) { } bindEntries;
     };
   };

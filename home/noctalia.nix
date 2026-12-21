@@ -300,8 +300,10 @@
 
       # Screen recording (Super+Alt+R / Super+Alt+Shift+R) through Noctalia's
       # official screen_recorder plugin, Umbriel layout indicator through
-      # noctalia/umbriel-companion, and live dictation overlay through
-      # gabedunn/voxtype.
+      # noctalia/umbriel-companion, live dictation overlay through
+      # gabedunn/voxtype, and Umbriel's multi-column hotkey overlay panel
+      # (Super+Shift+/) through soul/umbriel-keybinds (panel-only; its optional
+      # bar widget is omitted because it does not auto-hide on niri).
       #
       # Nix-pinned via flake inputs (`noctalia-official-plugins` +
       # `noctalia-community-plugins`, flake = false) and mounted as read-only
@@ -333,6 +335,7 @@
           "noctalia/screen_recorder"
           "noctalia/umbriel-companion"
           "gabedunn/voxtype"
+          "soul/umbriel-keybinds"
         ];
       };
 

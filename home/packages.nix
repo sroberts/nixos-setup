@@ -90,9 +90,6 @@
     (writeShellScriptBin "pbpaste" ''exec ${wl-clipboard}/bin/wl-paste --no-newline "$@"'')
     brightnessctl
     playerctl
-    # Umbriel searchable keybind cheatsheet (Mod+Shift+/ and system-menu);
-    # on PATH too so `keybinds-menu` can be invoked from a shell.
-    config.my.scripts.keybindsMenu
     cava
     xwayland-satellite
 
