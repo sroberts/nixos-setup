@@ -7,7 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
-- **Noctalia v5 plugins** (`home/noctalia.nix`, `home/scripts.nix`): enabled `hy4ri/herdr`, `samxu29/umbriel-scratchpad`, `prponkshe/umbriel-displays`, `davemhammer/tailscale`, `noctalia/notes`, and `noctalia/wallpaper_depth` (with NixOS-native `numpy`/`onnxruntime`/`pillow` in `extraPackages`), added bar widgets for Herdr, Umbriel scratchpads, and Tailscale, and wired Displays, Notes, and Wallpaper depth into `system-menu`.
+- **Noctalia v5 plugins** (`home/noctalia.nix`, `home/scripts.nix`): enabled `samxu29/umbriel-scratchpad`, `prponkshe/umbriel-displays`, `davemhammer/tailscale`, `noctalia/notes`, and `noctalia/wallpaper_depth` (with NixOS-native `numpy`/`onnxruntime`/`pillow` in `extraPackages`), added bar widgets for Umbriel scratchpads and Tailscale, and wired Displays, Notes, and Wallpaper depth into `system-menu`.
 - **Writable Umbriel display layout** (`home/umbriel.nix`, `home/activation.nix`): moved `[output.*]` into `~/.config/umbriel/outputs.toml` (seeded once by `home.activation.umbrielOutputsSeed` and included via `include.optional.files = [ "outputs.toml" "noctalia.toml" ]`) so `prponkshe/umbriel-displays` persists live monitor adjustments cleanly.
 - **Changelog policy** (`CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`): required updating `CHANGELOG.md` before merging every PR.
 

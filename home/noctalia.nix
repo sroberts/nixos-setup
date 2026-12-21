@@ -29,13 +29,11 @@
     extraPackages = [
       pkgs.slurp
       # Runtime binaries for enabled Noctalia plugins:
-      #   - herdr: hy4ri/herdr
       #   - umbriel: prponkshe/umbriel-displays
       #   - tailscale, jq, xdg-utils: davemhammer/tailscale
       #   - python3 with numpy/onnxruntime/pillow: noctalia/wallpaper_depth
       #     (upstream README: NixOS requires system-provided libs instead of
       #     a pip venv because onnxruntime's wheel needs an FHS runtime).
-      inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
       osConfig.programs.umbriel.package
       pkgs.tailscale
       pkgs.jq
@@ -119,8 +117,6 @@
           # Umbriel scratchpad taskbar pills (samxu29/umbriel-scratchpad):
           # hides itself when empty and on non-Umbriel sessions.
           "umbriel_scratchpad"
-          # Herdr coding-agent session indicator (hy4ri/herdr).
-          "herdr"
           "media"
           "tray"
           "notifications"
@@ -155,10 +151,6 @@
           "stash"
         ];
         hide_when_empty = true;
-      };
-      widget.herdr = {
-        type = "hy4ri/herdr:bar";
-        hide_count_when_zero = true;
       };
       widget.tailscale = {
         type = "davemhammer/tailscale:status";
@@ -380,7 +372,6 @@
           "noctalia/notes"
           "noctalia/wallpaper_depth"
           "gabedunn/voxtype"
-          "hy4ri/herdr"
           "samxu29/umbriel-scratchpad"
           "prponkshe/umbriel-displays"
           "davemhammer/tailscale"
