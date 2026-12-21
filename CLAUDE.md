@@ -22,6 +22,7 @@ The repo is built to be cloned onto a fresh machine from the NixOS live ISO / SD
 - **Toolchains are per project.** Use a flake devShell plus direnv (`nix flake init -t ~/nixos-setup#<python|node|rust|go>`), not `home.packages`. `mise` stays as the global default.
 - **Pickers and shell IPC go through Noctalia v5.** Menus use `noctalia dmenu` (no rofi, wofi, or fuzzel). IPC uses `noctalia msg <command…>` (any `noctalia-shell ipc call …` snippet is v4 and stale).
 - **Format, lint, and keep docs true.** Run bare `nix fmt` (`treefmt-nix`: `nixfmt`, `statix`, `deadnix`) and `nix flake check`. Update `CLAUDE.md`, `README.md`, and `INSTALL.md` in the same PR whenever you rename an option or swap a component.
+- **Always update `CHANGELOG.md` before merging any PR.** Add a concise entry under `## [Unreleased]` (or the current date section) summarizing what changed before merging.
 - **Evaluating is not working.** CI only proves the closure evaluates and lints cleanly. A change is done when `nh os switch` (or `sudo nixos-rebuild switch --flake .#<host>`) activates on the real machine. Kernel/sleep changes also need a manual `systemctl hibernate` and suspend-then-hibernate test.
 
 ## High-leverage gotchas

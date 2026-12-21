@@ -7,6 +7,7 @@
 - [ ] Unit tests cover the change
 - [ ] Lint and type-check pass
 - [ ] Manual smoke check (if UI / behavior changed)
+- [ ] `CHANGELOG.md` updated
 - [ ] Docs updated (if a public surface changed)
 - [ ] No unrelated formatting churn in the diff
 
