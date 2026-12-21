@@ -8,6 +8,12 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 
 ### Added
 - **Silent graphical boot (`boot.plymouth`)** (`profiles/desktop.nix`): enabled Plymouth with quiet kernel logging (`quiet`, `splash`, `udev.log_level=3`, `rd.udev.log_level=3`, `boot.consoleLogLevel = 3`) so cold boot transitions cleanly from the vendor logo and LUKS prompt into `noctalia-greeter`.
+- **Noctalia v5 plugins** (`home/noctalia.nix`, `home/scripts.nix`): enabled `samxu29/umbriel-scratchpad`, `prponkshe/umbriel-displays`, `davemhammer/tailscale`, `noctalia/notes`, and `noctalia/wallpaper_depth` (with NixOS-native `numpy`/`onnxruntime`/`pillow` in `extraPackages`), added bar widgets for Umbriel scratchpads and Tailscale, and wired Displays, Notes, and Wallpaper depth into `system-menu`.
+- **Writable Umbriel display layout** (`home/umbriel.nix`, `home/activation.nix`): moved `[output.*]` into `~/.config/umbriel/outputs.toml` (seeded once by `home.activation.umbrielOutputsSeed` and included via `include.optional.files = [ "outputs.toml" "noctalia.toml" ]`) so `prponkshe/umbriel-displays` persists live monitor adjustments cleanly.
+- **Changelog policy** (`CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`): required updating `CHANGELOG.md` before merging every PR.
+
+### Changed
+- **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
 
 ## 2026-12-20
 
@@ -16,3 +22,25 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 
 ### Removed
 - **Cursor trail effect** (`#204`): removed `effects.cursor = "trail"` and its shader include from `home/umbriel.nix`.
+
+## 2026-12-17
+
+### Added
+- **Umbriel 1.0 & Wayland desktop polish** (`#199`): enabled `NIXOS_OZONE_WL = "1"` and `general.xwayland_native_resolution = true`, home-row overview jump shortcuts (`asdfghjklqwertyuiop`), per-app scrolling ribbon widths, sticky `term`/`monitor` (`Super+Alt+B`)/`spotify` (`Super+Alt+M`) scratchpads, spring window transitions (`reveal`/`squash`), and CRT scanlines on `dev.sjr.screensaver`.
+
+## 2026-12-15
+
+### Changed
+- **Agent & repo docs** (`#196`): added agent quick-start, rules, gotchas, and current state tables to `CLAUDE.md`, symlinked `AGENTS.md -> CLAUDE.md`, and refreshed `README.md`.
+
+## 2026-12-14
+
+### Added
+- **`treefmt-nix` & build-time Umbriel validation** (`#182`): added `treefmt.nix` (`deadnix`, `statix`, `nixfmt`) for bare `nix fmt` + `nix flake check`, plus `modules/umbriel-validate.nix` running `umbriel config validate -c` at build time.
+
+### Changed
+- **Framework 13 host refactor** (`#183`): switched `sjr-fw13` to `framework-amd-ai-300-series` and moved hardware-specific kernel, power, fingerprint, and ROCm Ollama config from `profiles/desktop.nix` to `hosts/sjr-fw13/default.nix`.
+- **Umbriel default layout** (`#197`): made `scrolling` the default layout across all outputs.
+
+### Removed
+- **Zellij** (`#198`): removed `programs.zellij` and its Noctalia community template entry.

@@ -3,6 +3,7 @@
 {
   config,
   inputs,
+  osConfig,
   pkgs,
   ...
 }:
@@ -27,6 +28,21 @@
     # KMS wrapper).
     extraPackages = [
       pkgs.slurp
+      # Runtime binaries for enabled Noctalia plugins:
+      #   - umbriel: prponkshe/umbriel-displays
+      #   - tailscale, jq, xdg-utils: davemhammer/tailscale
+      #   - python3 with numpy/onnxruntime/pillow: noctalia/wallpaper_depth
+      #     (upstream README: NixOS requires system-provided libs instead of
+      #     a pip venv because onnxruntime's wheel needs an FHS runtime).
+      osConfig.programs.umbriel.package
+      pkgs.tailscale
+      pkgs.jq
+      pkgs.xdg-utils
+      (pkgs.python3.withPackages (ps: [
+        ps.numpy
+        ps.onnxruntime
+        ps.pillow
+      ]))
     ];
     # Run Noctalia as a systemd user unit (PartOf/WantedBy=wayland.systemd.target,
     # Restart=on-failure) instead of letting the compositor spawn it. Two reasons:
@@ -98,11 +114,16 @@
           # for the companion panel). Automatically hides itself on niri so
           # it takes zero bar space outside Umbriel.
           "umbriel_companion"
+          # Umbriel scratchpad taskbar pills (samxu29/umbriel-scratchpad):
+          # hides itself when empty and on non-Umbriel sessions.
+          "umbriel_scratchpad"
           "media"
           "tray"
           "notifications"
           "clipboard"
           "color_picker"
+          # Tailscale peer / exit-node indicator (davemhammer/tailscale).
+          "tailscale"
           "network"
           "bluetooth"
           "battery"
@@ -120,6 +141,20 @@
         display_mode = "layout";
         show_layout_name = false;
         scroll_cycles_layout = true;
+      };
+      widget.umbriel_scratchpad = {
+        type = "samxu29/umbriel-scratchpad:bar";
+        known_scratchpads = [
+          "term"
+          "monitor"
+          "spotify"
+          "stash"
+        ];
+        hide_when_empty = true;
+      };
+      widget.tailscale = {
+        type = "davemhammer/tailscale:status";
+        show_counts = false;
       };
 
       # Battery: glyph only, no percentage label. display_mode stays at the
@@ -334,7 +369,12 @@
         enabled = [
           "noctalia/screen_recorder"
           "noctalia/umbriel-companion"
+          "noctalia/notes"
+          "noctalia/wallpaper_depth"
           "gabedunn/voxtype"
+          "samxu29/umbriel-scratchpad"
+          "prponkshe/umbriel-displays"
+          "davemhammer/tailscale"
           "soul/umbriel-keybinds"
         ];
       };
