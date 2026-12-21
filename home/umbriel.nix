@@ -447,9 +447,14 @@ let
       );
     }
     {
+      title = "Window switcher";
+      category = "Overview";
+      binds."Mod+Tab" = noRepeat "spawn noctalia msg window-switcher";
+    }
+    {
       title = "Previous active workspace";
       category = "Workspaces";
-      binds."Mod+Tab" = "workspace-focus-last";
+      binds."Alt+Tab" = "workspace-focus-last";
     }
     {
       title = "Move column to next / prev workspace";
@@ -636,11 +641,13 @@ in
 
     settings = {
       # Include Umbriel's bundled GLSL effects (`include.files`) alongside the
-      # optional ~/.config/umbriel/noctalia.toml written by Noctalia's builtin
-      # `umbriel` template. Keeping `include.optional.files` as this exact
-      # single-entry array lets Noctalia's apply.sh `cmp -s` short-circuit
-      # without touching the read-only HM store symlink (apply.sh leaves
-      # user-owned entries in `[include].files` untouched).
+      # writable `~/.config/umbriel/outputs.toml` (owned by the
+      # `prponkshe/umbriel-displays` plugin and seeded on first switch by
+      # `home.activation.umbrielOutputsSeed`) and `~/.config/umbriel/noctalia.toml`
+      # written by Noctalia's builtin `umbriel` template. Keeping
+      # `"noctalia.toml"` LAST in `include.optional.files` matches Noctalia's
+      # apply.sh `build_optional()` output byte-for-byte so `cmp -s`
+      # short-circuits without touching the read-only HM store symlink.
       include = {
         files = [
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
@@ -649,7 +656,10 @@ in
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/screen/vignette/effect.toml"
           "${osConfig.programs.umbriel.package}/share/umbriel/effects/window/scanlines/effect.toml"
         ];
-        optional.files = [ "noctalia.toml" ];
+        optional.files = [
+          "outputs.toml"
+          "noctalia.toml"
+        ];
       };
 
       # Noctalia runs as a systemd user unit bound to graphical-session.target
@@ -706,26 +716,11 @@ in
       # already on workspace 1) toggles back to the previously active workspace.
       workspaces.back_and_forth = true;
 
-      # Monitor layout matching niri above (make + model + serial, matching
-      # `umbriel outputs` Config name). Unlike niri, Umbriel defaults `scale`
-      # to 1.0 instead of guessing from DPI, so the Framework 13 2.8K panel
-      # (2880x1920) sets `scale = 2.0` explicitly to land on the same 1440x960
-      # logical size and bottom-aligned y = 480 offset next to the Dell.
-      output = {
-        "Dell Inc. DELL P3221D C57ZQ83" = {
-          position = [
-            0
-            0
-          ];
-        };
-        "BOE NE135A1M-NY1 Unknown" = {
-          scale = 2.0;
-          position = [
-            2560
-            480
-          ];
-        };
-      };
+      # Monitor layout lives in `~/.config/umbriel/outputs.toml` (included
+      # above via `include.optional.files` and seeded by
+      # `home.activation.umbrielOutputsSeed`) so `prponkshe/umbriel-displays`
+      # can persist live display changes without `[output.*]` here overriding
+      # them silently.
 
       # Default every output to scrolling ribbons (any workspace can still flip
       # on the fly with Mod+Alt+T, the `manage` submap, or the Noctalia
