@@ -84,6 +84,10 @@
         # Keep the bar on the top layer during fullscreen windows and promote
         # it alongside attached panels to overlay when opened (v5.6+).
         layer = "auto";
+        # Slightly translucent so the compositor blur Noctalia requests
+        # (bar.compositor_blur, on by default) is visible: a frosted menu bar
+        # over whatever scrolls beneath it. 1.0, the default, hides the blur.
+        background_opacity = 0.85;
         margin_ends = 0;
         margin_edge = 0;
         radius = 0;
@@ -313,6 +317,13 @@
         # set up. Use `noctalia msg wallpaper-set <path>` for that.
         default.path = "~/Pictures/Wallpapers/wp12390197-dark-blue-aesthetic-laptop-wallpapers.jpg";
       };
+
+      # v5.8.0 moved notification toasts to the overlay layer by default, so
+      # they draw above fullscreen windows. That includes the screensaver,
+      # which runs while the session is idle but not yet locked: anyone
+      # walking past would read message previews over the quote. "top"
+      # keeps the pre-5.8 behaviour, where a fullscreen window covers them.
+      notification.layer = "top";
 
       # Screenshot annotation (Super+Alt+S). This is Noctalia's own region
       # capture and annotation editor, not satty. v5 ships the editor natively

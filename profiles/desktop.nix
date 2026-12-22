@@ -89,6 +89,24 @@ in
     "rd.udev.log_level=3"
   ];
 
+  # High-priority compressed in-RAM swap (priority 100 > encrypted disk swap):
+  # absorbs memory spikes during heavy Nix/Rust builds and local Ollama runs
+  # in RAM while leaving the LUKS swap partition dedicated for hibernation.
+  zramSwap = {
+    enable = true;
+    priority = 100;
+    memoryPercent = 25;
+  };
+
+  # Automatic process niceness (CachyOS rules): deprioritizes background
+  # compilers (`rustc`, `cc1`, `nix-daemon`) so Umbriel, PipeWire audio, and
+  # Ghostty stay responsive during from-source rebuilds.
+  services.ananicy = {
+    enable = true;
+    package = pkgs.ananicy-cpp;
+    rulesProvider = pkgs.ananicy-rules-cachyos;
+  };
+
   # Kernel selection is host-specific (e.g. hosts/sjr-fw13 pins 6.18 LTS for
   # AMD S4 hibernation stability and patches framework-laptop-kmod).
 
