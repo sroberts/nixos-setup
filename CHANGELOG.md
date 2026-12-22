@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **Silent graphical boot (`boot.plymouth`)** (`profiles/desktop.nix`): enabled Plymouth with quiet kernel logging (`quiet`, `splash`, `udev.log_level=3`, `rd.udev.log_level=3`, `boot.consoleLogLevel = 3`) so cold boot transitions cleanly from the vendor logo and LUKS prompt into `noctalia-greeter`.
 - **Desktop responsiveness (`ananicy-cpp` + `zramSwap`)** (`profiles/desktop.nix`): enabled `services.ananicy` (`ananicy-cpp` + `ananicy-rules-cachyos`) to keep Umbriel/PipeWire smooth during builds, and high-priority `zramSwap` (`priority = 100`, `memoryPercent = 25`) ahead of the LUKS hibernation swap.
 - **Authenticated GitHub flake fetches in CI** (`.github/workflows/check.yml`): passed `access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}` to eliminate transient GitHub API `429` rate-limit failures.
 - **niri blur & rounded corners** (`#202`, `home/niri.nix`, `home/noctalia.nix`): global `geometry-corner-radius 10` + `clip-to-geometry` + `background-effect` blur (xray off for Noctalia layers, blur on the window switcher), Ghostty `opacity 0.92`, frosted bar (`background_opacity = 0.85`), and `notification.layer = "top"` so toasts stay under the screensaver.

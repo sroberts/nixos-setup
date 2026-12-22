@@ -78,6 +78,17 @@ in
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
+  # Silent graphical boot: vendor logo + Plymouth LUKS passphrase prompt
+  # transitioning smoothly into noctalia-greeter without scrolling kernel text.
+  boot.plymouth.enable = true;
+  boot.consoleLogLevel = 3;
+  boot.kernelParams = [
+    "quiet"
+    "splash"
+    "udev.log_level=3"
+    "rd.udev.log_level=3"
+  ];
+
   # High-priority compressed in-RAM swap (priority 100 > encrypted disk swap):
   # absorbs memory spikes during heavy Nix/Rust builds and local Ollama runs
   # in RAM while leaving the LUKS swap partition dedicated for hibernation.

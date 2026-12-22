@@ -41,7 +41,7 @@ The repo is built to be cloned onto a fresh machine from the NixOS live ISO / SD
 |---|---|---|
 | Hardware | Framework 13 AMD, **Ryzen AI 5 340 / Radeon 840M** (`gfx1152`), `framework-amd-ai-300-series` module. | `hosts/sjr-fw13/default.nix` |
 | Disk | Calamares layout (**not** LVM): ESP (`/boot`, vfat), LUKS2 ext4 root, separate LUKS2 swap unlocked in initrd as `boot.resumeDevice`. | `hosts/sjr-fw13/` |
-| Boot | `systemd-boot` (10 generations kept). Secure Boot (`lanzaboote`) is staged/commented out pending `sbctl` enrollment. | `profiles/desktop.nix`, `secure-boot.md` |
+| Boot | `systemd-boot` (10 generations kept) + `boot.plymouth` silent graphical boot. Secure Boot (`lanzaboote`) is staged/commented out pending `sbctl` enrollment. | `profiles/desktop.nix`, `secure-boot.md` |
 | Kernel | Pinned to **6.18 LTS** (`linuxPackages_6_18`) after 7.3.0 froze on hibernate entry, with `framework-laptop-kmod` `.cer` override. | `hosts/sjr-fw13/default.nix` |
 | Sleep & power | Battery idle: screensaver 5m, lock 10m, screen off 11m, `suspend-then-hibernate` 15m (`HibernateDelaySec` 3h). AC idle: 15m/20m/21m, never sleeps. `power-profiles-daemon` (TLP off), `upower`, `fwupd`, `fstrim`, `framework-tool-tui`, `keepawake` (`Mod+Alt+I`). | `hosts/sjr-fw13/default.nix`, `profiles/desktop.nix`, `home/noctalia.nix`, `home/scripts.nix` |
 | Login & auth | `greetd` via `noctalia-greeter` (niri + Umbriel session picker). `fprintd` on `sudo`/`su`/`polkit-1`; **off** for `login` so typed passwords unlock GNOME keyring. | `hosts/sjr-fw13/default.nix`, `profiles/desktop.nix` |
