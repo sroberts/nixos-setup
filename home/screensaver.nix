@@ -12,36 +12,87 @@ let
   # terminaltexteffects (`tte`) with a random effect per pass, in a
   # fullscreen black ghostty on every output, mirrored: every screen plays the
   # same quote with the same effect at the same moment. Any key, or focus
-  # leaving the screensaver, dismisses it, and dismissing it always locks the
-  # session: getting back to the desktop takes the password, however the
-  # screensaver ends.
+  # leaving the screensaver, dismisses it. Dismissing within the first 5 s
+  # after the screensaver appears returns straight to the desktop without
+  # locking (so nudging the mouse or tapping a key right as idle kicks in
+  # doesn't force a password prompt); after 5 s, dismissing — or any other
+  # exit path — always locks the session.
   #
   #   screensaver          start it on every output (no-op if locked or running)
-  #   screensaver --stop   lock, then close every screensaver window
+  #   screensaver --stop   close every screensaver window (locking after 5 s)
   #
   # Triggered by Noctalia's idle manager ([idle.behavior.screensaver], 5 min,
   # half the lock timeout like Omarchy's 2.5/5). Its resume_command runs
-  # `--stop` on the first input after idle, so mouse movement dismisses it
-  # (and locks) too. When the 10 min idle lock comes up over a running
-  # screensaver, it takes focus, so the windows see focus leave and close
-  # behind the lock screen; unlocking never reveals a stale screensaver.
-  # From the system menu there is no idle period, so only a key or a focus
-  # change ends it.
+  # `--stop` on the first input after idle, and screensaver-run also enables
+  # terminal any-event mouse tracking (DECSET 1003) once placed, so mouse
+  # movement dismisses it (unlock-free within 5 s, locking after) whether
+  # launched from idle or from the system menu. When the 10 min idle lock
+  # comes up over a running screensaver, it takes focus, so the windows see
+  # focus leave and close behind the lock screen; unlocking never reveals a
+  # stale screensaver.
   #
   # Windows are found by app-id (ghostty `--class`, which must be a valid GTK
   # application id, hence the dots). The window rule that makes them
   # fullscreen is in wayland.windowManager.niri.settings.window-rule.
   screensaverAppId = "dev.sjr.screensaver";
 
-  # The one way a screensaver ends: lock first, wait for the lock screen to be
-  # up, then close the windows. Noctalia's lock is a session lock, which
-  # draws above every window, so the desktop is never visible in between.
-  # The windows close only after the lock is confirmed. If it never comes up
-  # (5 s), they stay open, so a lock failure leaves the screensaver on screen
-  # rather than revealing the desktop unlocked; a keypress then retries.
-  # A no-op when no screensaver is open, so the idle manager's
-  # resume_command cannot lock a session whose screensaver never started
-  # (e.g. input during the pre-action fade).
+  # Unlock-free grace window after the screensaver finishes placing its
+  # windows (ms). Within this window, dismissing returns straight to the
+  # desktop; after it elapses, every exit path locks the session.
+  screensaverGraceMs = 5000;
+
+  # Shared monotonic-clock helpers (pure bash against /proc/uptime — immune to
+  # NTP steps and fork-free) for the grace window. Fails closed (returns 1 =>
+  # lock) if the timestamp file is missing or malformed.
+  screensaverNowMsFn = ''
+    now_ms() {
+      local up sec frac frac3
+      read -r up _ < /proc/uptime
+      case "$up" in
+        *.*)
+          sec=''${up%%.*}
+          frac=''${up#*.}000
+          ;;
+        *)
+          sec=$up
+          frac=000
+          ;;
+      esac
+      frac3=''${frac:0:3}
+      printf '%d\n' $((10#$sec * 1000 + 10#$frac3))
+    }
+  '';
+
+  screensaverGraceFn = ''
+    ${screensaverNowMsFn}
+    in_grace() {
+      local d=$1 started now
+      if [ -r "$d/ready" ]; then
+        read -r started < "$d/ready" || return 1
+      elif [ -r "$d/started" ]; then
+        read -r started < "$d/started" || return 1
+      else
+        return 1
+      fi
+      case "$started" in
+        "" | *[!0-9]*) return 1 ;;
+      esac
+      now=$(now_ms)
+      [ "$((now - started))" -lt ${toString screensaverGraceMs} ]
+    }
+  '';
+
+  # The one way a screensaver ends: during the 5 s grace window, mark the
+  # dismiss in $dir/grace-dismiss (so closing windows' EXIT traps agree) and
+  # close the windows without locking. Once grace has elapsed, lock first,
+  # wait for the lock screen to be up, then close the windows. Noctalia's lock
+  # is a session lock, which draws above every window, so the desktop is never
+  # visible in between. The windows close only after the lock is confirmed. If
+  # it never comes up (5 s), they stay open, so a lock failure leaves the
+  # screensaver on screen rather than revealing the desktop unlocked; a
+  # keypress then retries. A no-op when no screensaver is open, so the idle
+  # manager's resume_command cannot lock a session whose screensaver never
+  # started (e.g. input during the pre-action fade).
   screensaverDismiss = pkgs.writeShellApplication {
     name = "screensaver-dismiss";
     runtimeInputs = [
@@ -53,8 +104,10 @@ let
     ];
     text = ''
       ${compositorDetectFn}
+      ${screensaverGraceFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
+      dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
       comp=$(active_compositor)
 
       case "$comp" in
@@ -72,17 +125,21 @@ let
       esac
       [ "''${#windows[@]}" -gt 0 ] || exit 0
 
-      locked() {
-        noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null
-      }
-      locked || noctalia msg session lock >/dev/null 2>&1 || true
-      for _ in $(seq 50); do
-        locked && break
-        sleep 0.1
-      done
-      if ! locked; then
-        echo "screensaver-dismiss: session did not lock; leaving the screensaver up" >&2
-        exit 1
+      if [ -d "$dir" ] && { [ -e "$dir/grace-dismiss" ] || in_grace "$dir"; }; then
+        touch "$dir/grace-dismiss"
+      else
+        locked() {
+          noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null
+        }
+        locked || noctalia msg session lock >/dev/null 2>&1 || true
+        for _ in $(seq 50); do
+          locked && break
+          sleep 0.1
+        done
+        if ! locked; then
+          echo "screensaver-dismiss: session did not lock; leaving the screensaver up" >&2
+          exit 1
+        fi
       fi
 
       case "$comp" in
@@ -126,11 +183,13 @@ let
       pkgs.gawk
       pkgs.gnused
       pkgs.jq
+      config.programs.noctalia.package # on_exit's lock
       osConfig.programs.niri.package
       osConfig.programs.umbriel.package
     ];
     text = ''
       ${compositorDetectFn}
+      ${screensaverGraceFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
       dir=$1
@@ -141,15 +200,43 @@ let
         if [ -n "''${tte_pid:-}" ]; then kill "$tte_pid" 2>/dev/null || true; fi
         tte_pid=
       }
-      # The window is being closed (dismissed from another window, or by
-      # --stop): nothing to do but stop.
-      trap 'stop_tte; exit 0' INT TERM HUP
+
+      # This script exiting closes its window (ghostty -e), so once the 5 s
+      # unlock-free grace window has elapsed, EVERY exit path must leave the
+      # session locked, not just quit_all. Without this, a failing command
+      # under writeShellApplication's errexit, a crash in a helper, or the
+      # window being closed from the compositor (HUP) would reveal the desktop
+      # unlocked; with one output there is no other window to notice focus
+      # leave, so it stayed that way until the idle lock. Lock directly first
+      # (the dismiss helper is a no-op once this window is already gone from
+      # the window list), then let it close any other screensaver windows.
+      # Already locked (dismissed from another window, or --stop) makes both
+      # steps no-ops; during grace (or after a grace dismiss) we skip locking
+      # and still close any other screensaver windows. quit_all sets
+      # $dismissed after its own dismiss, so a clean dismiss skips the lot.
+      dismissed=
+      on_exit() {
+        printf '\033[?1003l\033[?1006l' 2>/dev/null || true
+        stty echo icanon 2>/dev/null || true
+        stop_tte
+        [ -z "$dismissed" ] || return 0
+        if [ -e "$dir/grace-dismiss" ] || in_grace "$dir"; then
+          [ -d "$dir" ] && touch "$dir/grace-dismiss"
+        elif ! noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null; then
+          noctalia msg session lock >/dev/null 2>&1 || true
+        fi
+        ${lib.getExe screensaverDismiss} >/dev/null 2>&1 || true
+      }
+      trap on_exit EXIT
+      # The window is being closed (dismissed from another window, by
+      # --stop, or from the compositor): exit, and on_exit locks if needed.
+      trap 'exit 0' INT TERM HUP
 
       # A key or a focus change here: lock, then close every window. If the
       # lock fails, the screensaver keeps running and the next key retries.
       quit_all() {
         if ${lib.getExe screensaverDismiss}; then
-          stop_tte
+          dismissed=1
           exit 0
         fi
       }
@@ -168,10 +255,16 @@ let
         esac
       }
 
-      # One poll step: exit everything on a key, or on focus leaving the
-      # screensaver windows once placement is done.
+      # One poll step: exit everything on a key or mouse event, or on focus
+      # leaving the screensaver windows once placement is done.
       tick() {
-        if read -rsn1 -t 0.1; then quit_all; fi
+        if read -rsn1 -t 0.1; then
+          # Drain the rest of any multi-byte escape sequence (mouse report,
+          # arrow key) so one event never re-triggers quit_all if a lock
+          # attempt fails and the screensaver stays up.
+          while read -rsn1 -t 0.01; do :; done
+          quit_all
+        fi
         if [ -e "$dir/ready" ] && ! is_screensaver_focused; then
           quit_all
         fi
@@ -219,8 +312,22 @@ let
         if [ -e "$dir/pass" ]; then awk '{ print $1; exit }' "$dir/pass"; else echo 0; fi
       }
 
+      # Disable tty echo and canonical mode for the whole run: `read -s` only
+      # suppresses echo while `read` itself is active, so mouse-tracking escape
+      # sequences arriving between `tick` calls (or while dismissing) would
+      # otherwise echo onto the terminal at the cursor. Also clear ICANON so
+      # Ghostty sees TUI mode (!ECHO && !ICANON) rather than a password prompt
+      # (!ECHO && ICANON), which otherwise draws its padlock indicator in the
+      # lower-right corner.
+      stty -echo -icanon 2>/dev/null || true
       printf '\033[?25l' # hide the terminal cursor
       while [ ! -e "$dir/ready" ]; do tick; done
+      # Enable terminal any-event mouse tracking (DECSET 1003 + SGR 1006)
+      # once placement finishes so moving or clicking the mouse dismisses the
+      # screensaver even when launched manually (outside an idle period, where
+      # Noctalia's resume_command never fires). Enabled after $dir/ready so
+      # window mapping/placement under the cursor can't emit a spurious event.
+      printf '\033[?1003h\033[?1006h'
       total=$(cat "$dir/count")
 
       n=0
@@ -284,13 +391,18 @@ let
         # --no-restore-cursor/--no-eol: by default tte re-shows the cursor
         # and prints a newline when an effect ends, leaving a cursor on
         # screen through the hold between quotes.
+        # --frame-rate 60 is tte's default and the rate its effects are
+        # tuned for. tte paces effects in frames, not seconds, so the rate is
+        # also the playback speed: 120 ran every effect at double speed and
+        # made ghostty and Umbriel's scanline window effect redraw 120 times
+        # a second on every output for the whole idle period, on battery.
         tte --input-file "$quote" \
           --seed "$seed" \
-          --frame-rate 120 \
+          --frame-rate 60 \
           --canvas-width "$cols" --canvas-height "$lines" \
           --anchor-canvas s --anchor-text c \
           --no-restore-cursor --no-eol \
-          --random-effect --exclude-effects print &
+          --random-effect --exclude-effects print </dev/null &
         tte_pid=$!
         while kill -0 "$tte_pid" 2>/dev/null; do tick; done
         tte_pid=
@@ -310,6 +422,7 @@ let
     text = ''
       ${compositorDetectFn}
       ${shQuoteCmdFn}
+      ${screensaverNowMsFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
       dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
@@ -342,9 +455,16 @@ let
 
       rm -rf "$dir"
       mkdir -p "$dir"
+      now_ms > "$dir/started"
       # Whatever happens below, release the windows: they wait for this file
-      # before they start (and before they watch focus).
-      trap 'touch "$dir/ready"' EXIT
+      # before they start (and before they watch focus). Writing the monotonic
+      # timestamp atomically also anchors the 5 s unlock-free grace window to
+      # the moment placement finishes and the screensaver is visible.
+      mark_ready() {
+        now_ms > "$dir/ready.tmp"
+        mv "$dir/ready.tmp" "$dir/ready"
+      }
+      trap mark_ready EXIT
 
       # Each output's font size is set from its logical size so every screen
       # gets about the same character grid, ~64 columns by 18+ rows: the
