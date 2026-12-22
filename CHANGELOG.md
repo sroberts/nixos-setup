@@ -7,6 +7,8 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **Desktop responsiveness (`ananicy-cpp` + `zramSwap`)** (`profiles/desktop.nix`): enabled `services.ananicy` (`ananicy-cpp` + `ananicy-rules-cachyos`) to keep Umbriel/PipeWire smooth during builds, and high-priority `zramSwap` (`priority = 100`, `memoryPercent = 25`) ahead of the LUKS hibernation swap.
+- **Authenticated GitHub flake fetches in CI** (`.github/workflows/check.yml`): passed `access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}` to eliminate transient GitHub API `429` rate-limit failures.
 - **niri blur & rounded corners** (`#202`, `home/niri.nix`, `home/noctalia.nix`): global `geometry-corner-radius 10` + `clip-to-geometry` + `background-effect` blur (xray off for Noctalia layers, blur on the window switcher), Ghostty `opacity 0.92`, frosted bar (`background_opacity = 0.85`), and `notification.layer = "top"` so toasts stay under the screensaver.
 - **Noctalia v5 plugins** (`home/noctalia.nix`, `home/scripts.nix`): enabled `samxu29/umbriel-scratchpad`, `prponkshe/umbriel-displays`, `davemhammer/tailscale`, `noctalia/notes`, and `noctalia/wallpaper_depth` (with NixOS-native `numpy`/`onnxruntime`/`pillow` in `extraPackages`), added bar widgets for Umbriel scratchpads and Tailscale, and wired Displays, Notes, and Wallpaper depth into `system-menu`.
 - **Writable Umbriel display layout** (`home/umbriel.nix`, `home/activation.nix`): moved `[output.*]` into `~/.config/umbriel/outputs.toml` (seeded once by `home.activation.umbrielOutputsSeed` and included via `include.optional.files = [ "outputs.toml" "noctalia.toml" ]`) so `prponkshe/umbriel-displays` persists live monitor adjustments cleanly.

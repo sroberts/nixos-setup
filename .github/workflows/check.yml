@@ -24,6 +24,7 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
             accept-flake-config = true
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
 
       # Each host's hardware-configuration.nix is committed under hosts/<name>/
       # (the LUKS UUIDs are identifiers, not secrets), so the flake evaluates
