@@ -155,6 +155,14 @@
           "stash"
         ];
         hide_when_empty = true;
+        # Icon-only capsules: the default label badge is a fixed 13x13 circle
+        # meant for single-char names (multi-char names like "spotify" overflow
+        # and clip into the app icon), and the default active_indicator pulls a
+        # 5px dot over the bottom of the icon. Visibility/focus are already
+        # conveyed by the capsule border color and icon opacity, and hover
+        # tooltips still show the scratchpad name.
+        show_label = false;
+        active_indicator = false;
       };
       widget.tailscale = {
         type = "davemhammer/tailscale:status";
