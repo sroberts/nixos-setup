@@ -126,6 +126,7 @@ let
       pkgs.gawk
       pkgs.gnused
       pkgs.jq
+      config.programs.noctalia.package # on_exit's lock
       osConfig.programs.niri.package
       osConfig.programs.umbriel.package
     ];
@@ -141,15 +142,37 @@ let
         if [ -n "''${tte_pid:-}" ]; then kill "$tte_pid" 2>/dev/null || true; fi
         tte_pid=
       }
-      # The window is being closed (dismissed from another window, or by
-      # --stop): nothing to do but stop.
-      trap 'stop_tte; exit 0' INT TERM HUP
+
+      # This script exiting closes its window (ghostty -e), so EVERY exit
+      # path must leave the session locked, not just quit_all. Without this,
+      # a failing command under writeShellApplication's errexit, a crash in
+      # a helper, or the window being closed from the compositor (HUP) would
+      # reveal the desktop unlocked; with one output there is no other
+      # window to notice focus leave, so it stayed that way until the idle
+      # lock. Lock directly first (the dismiss helper is a no-op once this
+      # window is already gone from the window list), then let it close any
+      # other screensaver windows. Already locked (dismissed from another
+      # window, or --stop) makes both steps no-ops. quit_all sets $dismissed
+      # after its own lock, so a clean dismiss skips the lot.
+      dismissed=
+      on_exit() {
+        stop_tte
+        [ -z "$dismissed" ] || return 0
+        if ! noctalia msg status 2>/dev/null | jq -e '.locked' >/dev/null; then
+          noctalia msg session lock >/dev/null 2>&1 || true
+        fi
+        ${lib.getExe screensaverDismiss} >/dev/null 2>&1 || true
+      }
+      trap on_exit EXIT
+      # The window is being closed (dismissed from another window, by
+      # --stop, or from the compositor): exit, and on_exit locks if needed.
+      trap 'exit 0' INT TERM HUP
 
       # A key or a focus change here: lock, then close every window. If the
       # lock fails, the screensaver keeps running and the next key retries.
       quit_all() {
         if ${lib.getExe screensaverDismiss}; then
-          stop_tte
+          dismissed=1
           exit 0
         fi
       }
@@ -284,9 +307,14 @@ let
         # --no-restore-cursor/--no-eol: by default tte re-shows the cursor
         # and prints a newline when an effect ends, leaving a cursor on
         # screen through the hold between quotes.
+        # --frame-rate 60 is tte's default and the rate its effects are
+        # tuned for. tte paces effects in frames, not seconds, so the rate is
+        # also the playback speed: 120 ran every effect at double speed and
+        # made ghostty and Umbriel's scanline window effect redraw 120 times
+        # a second on every output for the whole idle period, on battery.
         tte --input-file "$quote" \
           --seed "$seed" \
-          --frame-rate 120 \
+          --frame-rate 60 \
           --canvas-width "$cols" --canvas-height "$lines" \
           --anchor-canvas s --anchor-text c \
           --no-restore-cursor --no-eol \

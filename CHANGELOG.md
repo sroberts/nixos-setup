@@ -19,6 +19,9 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 - **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
 - **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
 
+### Fixed
+- **Screensaver always locks on exit** (`home/screensaver.nix`): `screensaver-run` now locks from an `EXIT` trap on any exit other than a clean dismiss, so a failing command or the window being closed from the compositor no longer leaves the desktop unlocked until the idle lock. `tte` drops from 120 to its default 60 fps, which halves idle GPU redraws (ghostty plus Umbriel's scanline effect) and plays effects at their designed speed.
+
 ## 2026-12-20
 
 ### Added
