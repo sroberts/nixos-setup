@@ -51,6 +51,36 @@ let
         mainProgram = "anythingllm-desktop";
       };
     };
+
+  # Shared restic exclusion list for both the USB `timemachine` backup and the
+  # daily Tailscale SFTP backup to `sjr-outpost`. Measured 2026-09-05: $HOME
+  # was 31G, of which ~26G is re-fetchable; what's left (~5G) is irreplaceable
+  # (Documents, source, keys, ~/.claude, this flake).
+  resticExcludes = [
+    # Model weights — large and re-downloadable.
+    "/home/sroberts/.lmstudio"
+    "/home/sroberts/.ollama"
+    # Caches.
+    "/home/sroberts/.cache"
+    "/home/sroberts/.npm"
+    "/home/sroberts/.local/share/Trash"
+    "/home/sroberts/.zoom"
+    # Chat/browser app state: big, and all of it re-syncs on next sign-in.
+    # Signal in particular is re-linked from the phone, not restored.
+    "/home/sroberts/.config/Signal"
+    "/home/sroberts/.config/chromium"
+    "/home/sroberts/.config/Slack"
+    "/home/sroberts/.config/discord"
+    "/home/sroberts/Downloads"
+    # Build artefacts / dependency trees — rebuildable from the source
+    # that IS backed up, and by far the worst churn-to-value ratio.
+    "**/node_modules"
+    "**/.venv"
+    "**/__pycache__"
+    "**/target"
+    "**/.direnv"
+    "*.pyc"
+  ];
 in
 {
   imports = [
@@ -235,35 +265,7 @@ in
     # Create the repo on first run so there's no manual `restic init` step.
     initialize = true;
     paths = [ "/home/sroberts" ];
-
-    # Excludes. Measured 2026-09-05: $HOME was 31G, of which ~26G is
-    # re-fetchable. What's left (~5G) is the genuinely irreplaceable part —
-    # Documents, source, keys, ~/.claude, this flake.
-    exclude = [
-      # Model weights — large and re-downloadable.
-      "/home/sroberts/.lmstudio"
-      "/home/sroberts/.ollama"
-      # Caches.
-      "/home/sroberts/.cache"
-      "/home/sroberts/.npm"
-      "/home/sroberts/.local/share/Trash"
-      "/home/sroberts/.zoom"
-      # Chat/browser app state: big, and all of it re-syncs on next sign-in.
-      # Signal in particular is re-linked from the phone, not restored.
-      "/home/sroberts/.config/Signal"
-      "/home/sroberts/.config/chromium"
-      "/home/sroberts/.config/Slack"
-      "/home/sroberts/.config/discord"
-      "/home/sroberts/Downloads"
-      # Build artefacts / dependency trees — rebuildable from the source
-      # that IS backed up, and by far the worst churn-to-value ratio.
-      "**/node_modules"
-      "**/.venv"
-      "**/__pycache__"
-      "**/target"
-      "**/.direnv"
-      "*.pyc"
-    ];
+    exclude = resticExcludes;
 
     # Hourly while the drive is attached. Persistent=true means a missed
     # window (laptop asleep, drive unplugged) runs once on the next mount
@@ -289,6 +291,57 @@ in
     unitConfig.ConditionPathIsMountPoint = "/mnt/backup";
     # Back up as soon as the drive appears, not just on the hourly tick.
     wantedBy = [ "mnt-backup.mount" ];
+  };
+
+  # Daily automated 3-2-1 backup over Tailscale to sjr-outpost (SFTP).
+  # Uses the same encryption password (/etc/restic/home-password) and a
+  # dedicated root-only passphrase-less SSH key at /etc/restic/outpost-ed25519
+  # (outside Nix — see backup.md). Inert until that key exists, and skips
+  # cleanly whenever sjr-outpost is offline.
+  services.restic.backups.outpost = {
+    repository = "sftp:sroberts@sjr-outpost:/home/sroberts/backups/restic/${config.networking.hostName}";
+    passwordFile = "/etc/restic/home-password";
+    initialize = true;
+    paths = [ "/home/sroberts" ];
+    exclude = resticExcludes;
+    extraOptions = [
+      "sftp.command='${pkgs.openssh}/bin/ssh sroberts@sjr-outpost -i /etc/restic/outpost-ed25519 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -s sftp'"
+    ];
+    backupPrepareCommand = ''
+      ${pkgs.openssh}/bin/ssh sroberts@sjr-outpost \
+        -i /etc/restic/outpost-ed25519 \
+        -o BatchMode=yes \
+        -o ConnectTimeout=10 \
+        -o StrictHostKeyChecking=accept-new \
+        'mkdir -p /home/sroberts/backups/restic'
+    '';
+    timerConfig = {
+      OnCalendar = "daily";
+      RandomizedDelaySec = "1h";
+      Persistent = true;
+    };
+    pruneOpts = [
+      "--keep-daily 14"
+      "--keep-weekly 8"
+      "--keep-monthly 6"
+    ];
+  };
+
+  systemd.services.restic-backups-outpost = {
+    unitConfig.ConditionPathExists = "/etc/restic/outpost-ed25519";
+    # Exit 1 (not ssh's 255) when sjr-outpost is unreachable so systemd records
+    # a clean condition-skip instead of a unit failure.
+    serviceConfig.ExecCondition = pkgs.writeShellScript "check-outpost-backup-reachable" ''
+      if ${pkgs.openssh}/bin/ssh sroberts@sjr-outpost \
+        -i /etc/restic/outpost-ed25519 \
+        -o BatchMode=yes \
+        -o ConnectTimeout=5 \
+        -o StrictHostKeyChecking=accept-new \
+        true 2>/dev/null; then
+        exit 0
+      fi
+      exit 1
+    '';
   };
 
   ############################################################
