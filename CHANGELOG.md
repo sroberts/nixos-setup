@@ -7,11 +7,13 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **niri blur & rounded corners** (`#202`, `home/niri.nix`, `home/noctalia.nix`): global `geometry-corner-radius 10` + `clip-to-geometry` + `background-effect` blur (xray off for Noctalia layers, blur on the window switcher), Ghostty `opacity 0.92`, frosted bar (`background_opacity = 0.85`), and `notification.layer = "top"` so toasts stay under the screensaver.
 - **Noctalia v5 plugins** (`home/noctalia.nix`, `home/scripts.nix`): enabled `samxu29/umbriel-scratchpad`, `prponkshe/umbriel-displays`, `davemhammer/tailscale`, `noctalia/notes`, and `noctalia/wallpaper_depth` (with NixOS-native `numpy`/`onnxruntime`/`pillow` in `extraPackages`), added bar widgets for Umbriel scratchpads and Tailscale, and wired Displays, Notes, and Wallpaper depth into `system-menu`.
 - **Writable Umbriel display layout** (`home/umbriel.nix`, `home/activation.nix`): moved `[output.*]` into `~/.config/umbriel/outputs.toml` (seeded once by `home.activation.umbrielOutputsSeed` and included via `include.optional.files = [ "outputs.toml" "noctalia.toml" ]`) so `prponkshe/umbriel-displays` persists live monitor adjustments cleanly.
 - **Changelog policy** (`CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`): required updating `CHANGELOG.md` before merging every PR.
 
 ### Changed
+- **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
 - **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
 
 ## 2026-12-20
