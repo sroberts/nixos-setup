@@ -18,6 +18,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ### Changed
 - **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
 - **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
+- **Screensaver focus watching is event-driven** (`home/screensaver.nix`): each window reads the compositor's event stream (`niri msg -j event-stream`, `umbriel subscribe`) instead of running `focused-window` + `jq` every 0.1 s, with a ~2 s fallback check. About 20 processes a second per output while idle drops to a few per minute.
 
 ### Fixed
 - **Screensaver lock-on-exit, 5 s grace window, mouse wake, and 60 fps** (`home/screensaver.nix`): added a 5-second unlock-free grace window after the screensaver becomes ready (measured monotonically via `/proc/uptime` in `$dir/ready`), plus terminal any-event mouse tracking (`DECSET 1003`) so both keyboard and mouse movement dismiss the screensaver (unlock-free within 5 s, locking after) even when started manually outside an idle period; once 5 s elapses, `screensaver-run`'s `EXIT` trap locks on every exit path (including crashes and compositor window closes). `tte` drops from 120 to its default 60 fps, which halves idle GPU redraws (ghostty plus Umbriel's scanline effect) and plays effects at their designed speed.
