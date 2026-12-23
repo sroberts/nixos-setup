@@ -214,11 +214,22 @@ let
       # steps no-ops; during grace (or after a grace dismiss) we skip locking
       # and still close any other screensaver windows. quit_all sets
       # $dismissed after its own dismiss, so a clean dismiss skips the lot.
+      # Focus-watch state (see start_focus_watch below), set up before the
+      # EXIT trap so on_exit can always stop the stream.
+      ev=
+      ev_pid=
+      polls=0
+      stop_focus_watch() {
+        if [ -n "$ev_pid" ]; then kill "$ev_pid" 2>/dev/null || true; fi
+        ev_pid=
+      }
+
       dismissed=
       on_exit() {
         printf '\033[?1003l\033[?1006l' 2>/dev/null || true
         stty echo icanon 2>/dev/null || true
         stop_tte
+        stop_focus_watch || true
         [ -z "$dismissed" ] || return 0
         if [ -e "$dir/grace-dismiss" ] || in_grace "$dir"; then
           [ -d "$dir" ] && touch "$dir/grace-dismiss"
@@ -255,6 +266,49 @@ let
         esac
       }
 
+      # Focus watching is event-driven. Asking the compositor on every tick
+      # meant a `niri msg`/`umbriel` call plus `jq` every 0.1 s, about 20
+      # processes a second per output for the whole idle period. Instead,
+      # each window holds the compositor's event stream open on fd $ev
+      # (niri's event-stream; Umbriel's subscribe, whose windows family
+      # reports focus changes) and runs is_screensaver_focused only after an
+      # event arrives. `read -t 0` is a builtin, so an idle tick forks
+      # nothing. A slow fallback check every ~2 s (20 ticks) covers anything
+      # no event reports, such as the session lock taking the keyboard, and
+      # carries on alone if the stream dies (EOF).
+      start_focus_watch() {
+        case "$comp" in
+          niri) exec {ev}< <(exec niri msg -j event-stream 2>/dev/null) ;;
+          umbriel) exec {ev}< <(exec umbriel subscribe windows,workspaces,layers 2>/dev/null) ;;
+          *) return 0 ;;
+        esac
+        ev_pid=$!
+      }
+      # Succeeds when focus is worth checking: an event arrived, or the
+      # fallback interval elapsed.
+      focus_due() {
+        polls=$((polls + 1))
+        if [ -n "$ev" ] && read -r -t 0 -u "$ev"; then
+          local rc=0
+          read -r -t 0.01 -u "$ev" _ || rc=$?
+          if [ "$rc" -eq 1 ]; then
+            # EOF: the stream is gone; keep the fallback check only.
+            exec {ev}<&-
+            ev=
+          else
+            # Drain the burst (full snapshots, so only the newest matters).
+            while read -r -t 0.01 -u "$ev" _; do :; done
+          fi
+          polls=0
+          return 0
+        fi
+        if [ "$polls" -ge 20 ]; then
+          polls=0
+          return 0
+        fi
+        return 1
+      }
+
       # One poll step: exit everything on a key or mouse event, or on focus
       # leaving the screensaver windows once placement is done.
       tick() {
@@ -265,7 +319,7 @@ let
           while read -rsn1 -t 0.01; do :; done
           quit_all
         fi
-        if [ -e "$dir/ready" ] && ! is_screensaver_focused; then
+        if [ -e "$dir/ready" ] && focus_due && ! is_screensaver_focused; then
           quit_all
         fi
       }
@@ -321,6 +375,9 @@ let
       # lower-right corner.
       stty -echo -icanon 2>/dev/null || true
       printf '\033[?25l' # hide the terminal cursor
+      # Open the event stream before placement ends, so the first check at
+      # $dir/ready runs on the initial snapshot.
+      start_focus_watch
       while [ ! -e "$dir/ready" ]; do tick; done
       # Enable terminal any-event mouse tracking (DECSET 1003 + SGR 1006)
       # once placement finishes so moving or clicking the mouse dismisses the

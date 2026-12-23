@@ -18,6 +18,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ### Changed
 - **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
 - **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
+- **Screensaver focus watching is event-driven** (`home/screensaver.nix`): each window reads the compositor's event stream (`niri msg -j event-stream`, `umbriel subscribe`) instead of running `focused-window` + `jq` every 0.1 s, with a ~2 s fallback check. About 20 processes a second per output while idle drops to a few per minute.
 
 ### Fixed
 - **Umbriel scratchpad bar icons** (`home/noctalia.nix`): disabled `show_label` and `active_indicator` on `widget.umbriel_scratchpad` (`samxu29/umbriel-scratchpad:bar`) so multi-character scratchpad names (`spotify`, `term`, `monitor`, `stash`) no longer overflow the fixed 13px badge circle and the active dot no longer clips into app icons.
