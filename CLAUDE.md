@@ -49,7 +49,7 @@ The repo is built to be cloned onto a fresh machine from the NixOS live ISO / SD
 | Dictation | `voxtype-onnx` + Parakeet TDT 0.6b v3 on CPU (model pinned in store). Hold Right Ctrl; typed via `wtype`. | `home/ai.nix`, `pkgs/voxtype-parakeet-model.nix` |
 | Local LLMs | `ollama-rocm` with `rocmOverrideGfx = "11.5.0"` (`gfx1152` → `gfx1150`) and `OLLAMA_IGPU_ENABLE=1`; declarative `loadModels`. | `hosts/sjr-fw13/default.nix`, `profiles/desktop.nix` |
 | Agents & AI | Claude Code (`claude-code-nix`), Antigravity CLI (`agy`), Hermes Agent (tag-pinned flake + desktop), `crush`, `herdr` + `herdr-app`/`herdr-core` + `tally`, `anthropic-cli`. | `home/ai.nix`, `home/packages.nix`, `profiles/base.nix` |
-| Backups & defense | `restic` to USB drive labelled `timemachine` (`/etc/restic/home-password` outside Nix); Canarytokens (`modules/canary.nix`, inert until `sudo canary-setup`). | `profiles/desktop.nix`, `modules/canary.nix`, `backup.md`, `canary.md` |
+| Backups & defense | `restic` to USB drive labelled `timemachine` (`/etc/restic/home-password` outside Nix) + Noctalia bar widget/panel (`sroberts/backup-status`); Canarytokens (`modules/canary.nix`, inert until `sudo canary-setup`). | `profiles/desktop.nix`, `assets/noctalia-plugins/backup-status/`, `home/noctalia.nix`, `modules/canary.nix`, `backup.md`, `canary.md` |
 
 ### `sjr-outpost`
 

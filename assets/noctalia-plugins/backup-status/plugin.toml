@@ -1,0 +1,79 @@
+# Backup Status — monitor restic-backups-home and trigger backups from the bar.
+
+id = "sroberts/backup-status"
+name = "Backup Status"
+version = "1.0.0"
+plugin_api = 43
+author = "sroberts"
+license = "MIT"
+dependencies = ["systemctl", "journalctl", "mountpoint"]
+tags = ["backup", "system", "bar", "panel", "service"]
+icon = "database"
+description = "Show last restic backup time, drive status, and trigger an immediate backup from the bar."
+
+[[setting]]
+key = "service_unit"
+type = "string"
+label_key = "settings.service_unit.label"
+description_key = "settings.service_unit.description"
+default = "restic-backups-home.service"
+advanced = true
+
+[[setting]]
+key = "timer_unit"
+type = "string"
+label_key = "settings.timer_unit.label"
+description_key = "settings.timer_unit.description"
+default = "restic-backups-home.timer"
+advanced = true
+
+[[setting]]
+key = "mount_path"
+type = "string"
+label_key = "settings.mount_path.label"
+description_key = "settings.mount_path.description"
+default = "/mnt/backup"
+advanced = true
+
+[[setting]]
+key = "refresh_interval"
+type = "int"
+label_key = "settings.refresh_interval.label"
+description_key = "settings.refresh_interval.description"
+default = 30
+min = 5
+max = 600
+
+[[setting]]
+key = "stale_hours"
+type = "int"
+label_key = "settings.stale_hours.label"
+description_key = "settings.stale_hours.description"
+default = 24
+min = 1
+max = 720
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+  [[widget.setting]]
+  key = "show_age"
+  type = "bool"
+  label_key = "settings.show_age.label"
+  description_key = "settings.show_age.description"
+  default = false
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 340
+height = 275
+placement = "attached"
+position = "auto"
+open_near_click = true
+dismiss_on_outside_click = true

@@ -1,0 +1,82 @@
+{
+  "title": "Backup",
+  "settings": {
+    "service_unit": {
+      "label": "Systemd service unit",
+      "description": "Restic backup service to monitor and trigger."
+    },
+    "timer_unit": {
+      "label": "Systemd timer unit",
+      "description": "Restic backup timer used for next scheduled run."
+    },
+    "mount_path": {
+      "label": "Backup mount path",
+      "description": "Mountpoint checked before starting a backup and for free space."
+    },
+    "refresh_interval": {
+      "label": "Refresh interval (seconds)",
+      "description": "How often backup status is polled while idle."
+    },
+    "stale_hours": {
+      "label": "Stale threshold (hours)",
+      "description": "Highlight the icon when the last snapshot is older than this many hours."
+    },
+    "show_age": {
+      "label": "Show age in bar",
+      "description": "Display a compact relative age (e.g. 24m, 3h) beside the bar icon."
+    }
+  },
+  "status": {
+    "loading": "Checking…",
+    "authenticating": "Auth…",
+    "running": "Backing up…",
+    "ok": "Up to date",
+    "partial": "Partial",
+    "stale": "Overdue",
+    "error": "Failed",
+    "never": "None",
+    "unmounted": "Unplugged"
+  },
+  "tooltip": {
+    "status": "Status",
+    "last_backup": "Last",
+    "drive": "Drive",
+    "next_run": "Next",
+    "mounted": "Mounted",
+    "mounted_free": "{free} free",
+    "not_mounted": "Unplugged",
+    "never": "Never",
+    "checking": "Checking…"
+  },
+  "panel": {
+    "checking": "Checking…",
+    "never": "No backups yet",
+    "mounted": "Mounted",
+    "free": "{free} free",
+    "not_mounted": "Unplugged",
+    "next_run": "Next",
+    "backup_now": "Back up now",
+    "awaiting_auth": "Awaiting auth…",
+    "backing_up": "Backing up…",
+    "logs": "Logs",
+    "refresh_tooltip": "Refresh",
+    "logs_tooltip": "Open backup logs",
+    "partial_generic": "Some files skipped"
+  },
+  "notify": {
+    "skipped_title": "Backup skipped",
+    "skipped_body": "Drive not mounted at {path}.",
+    "started_title": "Backup started",
+    "started_body": "Backing up to {path}…",
+    "finished_title": "Backup finished",
+    "finished_body": "Snapshot #{id} saved.",
+    "finished_partial_title": "Backup finished (partial)",
+    "finished_partial_body": "Snapshot #{id} saved; some files were skipped.",
+    "finished_generic": "Restic backup completed.",
+    "failed_title": "Backup failed",
+    "failed_body": "See logs: journalctl -u {unit}",
+    "start_failed_title": "Backup failed to start",
+    "auth_cancelled": "Authentication cancelled.",
+    "systemctl_missing": "systemctl not found in PATH."
+  }
+}

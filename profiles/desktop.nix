@@ -243,8 +243,10 @@ in
       # Model weights — large and re-downloadable.
       "/home/sroberts/.lmstudio"
       "/home/sroberts/.ollama"
-      # Caches.
+      # Caches and FUSE mounts (GVFS is user-owned FUSE that root cannot lstat,
+      # which otherwise makes restic exit 3 on every hourly snapshot).
       "/home/sroberts/.cache"
+      "/home/sroberts/.gvfs"
       "/home/sroberts/.npm"
       "/home/sroberts/.local/share/Trash"
       "/home/sroberts/.zoom"

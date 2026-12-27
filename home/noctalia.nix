@@ -31,6 +31,8 @@
       # Runtime binaries for enabled Noctalia plugins:
       #   - umbriel: prponkshe/umbriel-displays
       #   - tailscale, jq, xdg-utils: davemhammer/tailscale
+      #   - systemd (systemctl, journalctl), util-linux (mountpoint):
+      #     sroberts/backup-status
       #   - python3 with numpy/onnxruntime/pillow: noctalia/wallpaper_depth
       #     (upstream README: NixOS requires system-provided libs instead of
       #     a pip venv because onnxruntime's wheel needs an FHS runtime).
@@ -38,6 +40,8 @@
       pkgs.tailscale
       pkgs.jq
       pkgs.xdg-utils
+      pkgs.systemd
+      pkgs.util-linux
       (pkgs.python3.withPackages (ps: [
         ps.numpy
         ps.onnxruntime
@@ -126,6 +130,8 @@
           "notifications"
           "clipboard"
           "color_picker"
+          # Restic backup status & trigger icon (local sroberts/backup-status).
+          "backup_status"
           # Tailscale peer / exit-node indicator (davemhammer/tailscale).
           "tailscale"
           "network"
@@ -163,6 +169,10 @@
         # tooltips still show the scratchpad name.
         show_label = false;
         active_indicator = false;
+      };
+      widget.backup_status = {
+        type = "sroberts/backup-status:bar";
+        show_age = false;
       };
       widget.tailscale = {
         type = "davemhammer/tailscale:status";
@@ -384,6 +394,12 @@
             location = "${inputs.noctalia-community-plugins}";
             enabled = true;
           }
+          {
+            name = "local";
+            kind = "path";
+            location = "${../assets/noctalia-plugins}";
+            enabled = true;
+          }
         ];
         enabled = [
           "noctalia/screen_recorder"
@@ -395,6 +411,7 @@
           "prponkshe/umbriel-displays"
           "davemhammer/tailscale"
           "soul/umbriel-keybinds"
+          "sroberts/backup-status"
         ];
       };
 
