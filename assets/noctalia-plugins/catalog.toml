@@ -1,0 +1,15 @@
+# Local Noctalia v5 plugins authored in ~/nixos-setup.
+# Mounted read-only via programs.noctalia.settings.plugins.source (kind = "path").
+
+[[plugin]]
+id = "sroberts/backup-status"
+name = "Backup Status"
+version = "1.0.0"
+updated_at = 1798070400
+added_at = 1798070400
+author = "sroberts"
+license = "MIT"
+icon = "database"
+description = "Show last restic backup time, drive status, and trigger an immediate backup from the bar."
+plugin_api = 43
+tags = ["backup", "system", "bar", "panel", "service"]
