@@ -60,6 +60,7 @@ Raspberry Pi 4 (`aarch64-linux`, headless). Mainline binary-cached LTS kernel (`
 - **`framework-laptop-kmod` signing `.cer` override** (`hosts/sjr-fw13/default.nix`) — drop once `nixpkgs#578004` lands.
 - **Hermes `patchelfUnstable` override** (`home/ai.nix`) — drop once `inputs.hermes-agent` builds cleanly with our nixpkgs' default `patchelf`.
 - **Ollama model holdbacks** (`profiles/desktop.nix`) — models requiring a newer Ollama than nixpkgs ships stay omitted until nixpkgs catches up.
+- **`q-text-as-data` `pythonMetadataCheckPhase` override** (`home/packages.nix`) — drop once nixpkgs fixes upstream `q-text-as-data`'s wheel metadata name (`q` vs `q-text-as-data`).
 
 ## Commands
 

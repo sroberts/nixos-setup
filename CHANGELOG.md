@@ -17,6 +17,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 - **Changelog policy** (`CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`): required updating `CHANGELOG.md` before merging every PR.
 
 ### Changed
+- **Flake inputs updated (2026-12-27)** (`flake.lock`, `home/packages.nix`, `CLAUDE.md`): bumped `nixpkgs` (`0bb8272` → `08188e7`), `claude-code-nix` (`2.1.330` → `2.1.358`), `home-manager`, `niri`, `umbriel` (`1.0.0` → `1.1.0`), `luciole`, `noctalia-greeter`, Noctalia official/community plugins, `nixos-hardware`, `rust-overlay`, and `nix-index-database`; added a temporary `pythonMetadataCheckPhase` override on `q-text-as-data` in `home/packages.nix` until nixpkgs fixes its wheel metadata name (`q` vs `q-text-as-data`).
 - **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
 - **Window switcher & workspace toggle binds** (`home/umbriel.nix`, `home/niri.nix`): swapped `Super+Tab` to Noctalia's `window-switcher` overlay and moved previous-workspace toggle (`workspace-focus-last` / `focus-workspace-previous`) to `Alt+Tab` across both compositors.
 - **Screensaver focus watching is event-driven** (`home/screensaver.nix`): each window reads the compositor's event stream (`niri msg -j event-stream`, `umbriel subscribe`) instead of running `focused-window` + `jq` every 0.1 s, with a ~2 s fallback check. About 20 processes a second per output while idle drops to a few per minute.
