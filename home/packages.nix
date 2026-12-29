@@ -69,7 +69,12 @@
 
     # q-text-as-data is packaged in nixpkgs, so we pull it in here instead of
     # via pipx. JFryy/qq is built from source in the `let` above.
-    q-text-as-data
+    # Workaround: nixpkgs enabled pythonMetadataCheckPhase, which fails on
+    # q-text-as-data because its upstream metadata uses project name `q` rather
+    # than `q-text-as-data`. Drop once nixpkgs fixes its recipe.
+    (q-text-as-data.overrideAttrs {
+      pythonMetadataCheckPhase = ":";
+    })
     config.my.packages.qq
     # pipx itself is still NOT installed via Nix: build-time deps in current
     # nixos-unstable (black, black[extras], nox) cycle through transient
