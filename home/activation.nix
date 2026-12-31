@@ -108,25 +108,13 @@
 
   # `framework` skill for Claude Code — framework_tool usage for this laptop's
   # EC: fans, charge limit, thermals, backlight, PD ports, firmware versions.
-  # Authored in this repo (assets/skills/framework/) rather than fetched, so it
-  # is version-controlled with the config it documents.
-  #
-  # Installed to the GLOBAL skills dir (~/.claude/skills/, alongside impeccable)
-  # so it is available in every project, not just this one — the
-  # hardware is the same wherever you're working.
-  #
-  # Unlike home.activation.wallpapers, this OVERWRITES on every rebuild: the
-  # repo is the source of truth for the skill, so a local edit is drift to be
-  # corrected, not a user tweak to preserve.
-  home.activation.frameworkSkill = {
-    after = [ "writeBoundary" ];
-    before = [ ];
-    data = ''
-      DEST="$HOME/.claude/skills/framework"
-      ${pkgs.coreutils}/bin/mkdir -p "$DEST"
-      ${pkgs.coreutils}/bin/install -m 0644 \
-        ${../assets/skills/framework/SKILL.md} "$DEST/SKILL.md"
-    '';
+  # Authored in this repo (assets/skills/framework/) and managed declaratively
+  # as a read-only store symlink under ~/.claude/skills/ so it is available in
+  # every project and local drift is prevented (#222). `force = true` replaces
+  # the plain file left by the old `home.activation.frameworkSkill` hook.
+  home.file.".claude/skills/framework/SKILL.md" = {
+    source = ../assets/skills/framework/SKILL.md;
+    force = true;
   };
 
   # Wallpaper library — seeds ~/Pictures/Wallpapers with the assets in

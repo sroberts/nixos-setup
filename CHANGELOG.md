@@ -18,6 +18,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 - **Changelog policy** (`CHANGELOG.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`): required updating `CHANGELOG.md` before merging every PR.
 
 ### Changed
+- **Declarative `framework` Claude skill (`#222`)** (`home/activation.nix`): replaced `home.activation.frameworkSkill` with `home.file.".claude/skills/framework/SKILL.md"` (`force = true`).
 - **Removed one-time `wishlistTsCredMigrate` activation hook (`#224`)** (`home/activation.nix`): deleted the completed `~/.config/wishlist` → `~/.config/wishlist-ts/oauth` migration hook after confirming `~/.config/wishlist` is gone and `~/.config/wishlist-ts/oauth` is in place on `sjr-fw13`.
 - **Flake inputs updated (2026-12-27)** (`flake.lock`, `home/packages.nix`, `CLAUDE.md`): bumped `nixpkgs` (`0bb8272` → `08188e7`), `claude-code-nix` (`2.1.330` → `2.1.358`), `home-manager`, `niri`, `umbriel` (`1.0.0` → `1.1.0`), `luciole`, `noctalia-greeter`, Noctalia official/community plugins, `nixos-hardware`, `rust-overlay`, and `nix-index-database`; added a temporary `pythonMetadataCheckPhase` override on `q-text-as-data` in `home/packages.nix` until nixpkgs fixes its wheel metadata name (`q` vs `q-text-as-data`).
 - **Noctalia v5.7.0 → v5.8.0** (`#202`, `flake.nix`, `flake.lock`).
