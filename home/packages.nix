@@ -14,6 +14,7 @@
     neovim
     typst
     yara-x # binary is `yr`
+    cyberchef # ships both `cyberchef` launcher and cyberchef.desktop (#213)
     gum
     crush # charmbracelet/crush
 

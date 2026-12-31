@@ -51,6 +51,8 @@
       herdr-core = config.my.packages.herdr-core;
     };
     voxtypeParakeetModel = pkgs.callPackage ../pkgs/voxtype-parakeet-model.nix { };
+    impeccable-skill = pkgs.callPackage ../pkgs/impeccable-skill.nix { };
+    unslop-skill = pkgs.callPackage ../pkgs/unslop-skill.nix { };
   };
 
   # Default browser. Signal's Electron shell rewrites ~/.config/mimeapps.list
