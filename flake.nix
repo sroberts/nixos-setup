@@ -149,6 +149,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # LazyVim/starter — Neovim starter template copied once into ~/.config/nvim
+    # on a fresh machine (kept writable so LazyVim can write lazy-lock.json).
+    # Pinned in flake.lock instead of cloning from GitHub at switch time (#223).
+    lazyvim-starter = {
+      url = "github:LazyVim/starter";
+      flake = false;
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
