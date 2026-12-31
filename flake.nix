@@ -115,11 +115,15 @@
     # Hermes Agent (Nous Research). Upstream's own flake, in place of its
     # `curl … install.sh | bash` installer, which installs into ~ outside
     # Nix. Its home-manager module is imported in home.nix. Tag-pinned to a
-    # release; bump by editing the tag. home-manager is only used by
-    # upstream's checks, but following ours keeps a second copy out of the
-    # lock file.
+    # release; bump by editing the tag. Fetched via GitHub's archive tarball URL
+    # (codeload.github.com) instead of `github:` (api.github.com/repos/.../tarball)
+    # to avoid intermittent HTTP 429s in CI (#216), and instead of `git+https`
+    # because hermes-agent's `.gitattributes` (`*.ps1 eol=crlf`) hashes
+    # differently between Nix 2.24 (git checkout in CI) and Nix 2.35 (libgit2).
+    # home-manager is only used by upstream's checks, but following ours keeps
+    # a second copy out of the lock file.
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v0.23.3";
+      url = "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v0.23.3.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
