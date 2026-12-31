@@ -3,6 +3,7 @@
   config,
   inputs,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
@@ -162,6 +163,61 @@ let
   claudeMcpServersJson = pkgs.writeText "claude-mcp-servers.json" (
     builtins.toJSON (lib.mapAttrs renderTypedMcp mcpServers)
   );
+
+  # Short machine map generated from Nix and loaded at startup by every agent
+  # (#238): Claude Code (~/.claude/CLAUDE.md), Antigravity
+  # (~/.gemini/config/GEMINI.md), Crush (options.global_context_paths), and
+  # Hermes (~/.hermes/AGENTS.md), with canonical copy at ~/.config/ai/MACHINE.md.
+  # Kept intentionally concise (<2 KB) to stay cheap in every agent's context.
+  fleetHosts = builtins.attrNames (
+    lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../hosts)
+  );
+
+  hostDescriptions = {
+    sjr-fw13 = "Framework 13 AMD (Ryzen AI 5 340, Radeon 840M), niri + Umbriel + Noctalia v5";
+    sjr-outpost = "Raspberry Pi 4 (`aarch64-linux`), headless Outpost supervisor over Tailscale";
+  };
+
+  fleetLines = lib.concatMapStringsSep "\n" (
+    h: "- `${h}`: ${hostDescriptions.${h} or "NixOS host"}"
+  ) fleetHosts;
+
+  mcpLines = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (name: s: "- `${name}` (${s.transport}): ${s.description}") mcpServers
+  );
+
+  machineMap = pkgs.writeText "MACHINE.md" ''
+    # Machine Map (`${osConfig.networking.hostName}`)
+
+    Declarative NixOS workstation managed from `~/nixos-setup` (edit the flake and run `nh os switch`; never install tools imperatively).
+
+    ## Fleet Hosts
+    ${fleetLines}
+
+    ## Local Ollama Models (`http://127.0.0.1:11434`)
+    - **agent** (`${config.my.ai.models.agent}`): primary coding/agent model (Hermes default, Crush `large`)
+    - **fast** (`${config.my.ai.models.fast}`): fast small model (Crush `small`, dictation cleanup, quick-ask)
+    - **alt** (`${config.my.ai.models.alt}`): side-by-side comparison model
+
+    ## Shared MCP Servers
+    ${mcpLines}
+
+    ## Helper Scripts & Commands
+    - `nh os switch` — rebuild and activate this host from `~/nixos-setup`
+    - `os-update` — branch, `nix flake update`, build, `nvd diff`, and open PR (never activates)
+    - `os-diff [N [M]]` — `nvd diff` between NixOS generations
+    - `keepawake [--toggle | <cmd>]` — inhibit sleep/lid-suspend without blocking screen lock (`Mod+Alt+I`)
+    - `wishlist-ts` / `wishlist-ts-setup` — SSH + Tailscale host picker
+    - `webapp-launch` / `webapp-menu` — launch-or-focus Chromium `--app` webapps (`Mod+Alt+W`)
+    - `system-menu` — Noctalia `dmenu` system hub (`Mod+Alt+Space`)
+    - `pbcopy` / `pbpaste` — Wayland clipboard wrappers (`wl-copy` / `wl-paste --no-newline`)
+    - `cyberchef` — offline nixpkgs CyberChef launcher
+
+    ## Tools & Dev Environments
+    - Run any uninstalled nixpkgs binary on demand with comma: `, <cmd>` (backed by `nix-index-database`)
+    - Project toolchains use flake devShells + direnv: `nix flake init -t ~/nixos-setup#<python|node|rust|go>`
+    - Global fallback toolchains (Python, Node, Go, pnpm) are managed by `mise`
+  '';
 
 in
 {
@@ -539,6 +595,9 @@ in
   # overrides in a repo.
   xdg.configFile."crush/crush.json".text = builtins.toJSON {
     "$schema" = "https://charm.land/crush.json";
+    options = {
+      global_context_paths = [ "${config.home.homeDirectory}/.config/ai/MACHINE.md" ];
+    };
     providers = {
       ollama = {
         name = "Ollama";
@@ -564,6 +623,24 @@ in
     text = builtins.toJSON {
       mcpServers = lib.mapAttrs renderUntypedMcp mcpServers;
     };
+    force = true;
+  };
+
+  # Generated machine map wired into every agent at startup (#238).
+  home.file.".config/ai/MACHINE.md" = {
+    source = machineMap;
+    force = true;
+  };
+  home.file.".claude/CLAUDE.md" = {
+    source = machineMap;
+    force = true;
+  };
+  home.file.".gemini/config/GEMINI.md" = {
+    source = machineMap;
+    force = true;
+  };
+  home.file.".hermes/AGENTS.md" = {
+    source = machineMap;
     force = true;
   };
 
