@@ -2,18 +2,20 @@
 # skills, and the post-install ~/TODO.md checklist.
 {
   config,
+  inputs,
   pkgs,
   ...
 }:
 {
-  # LazyVim starter — clone once, leave existing config alone
+  # LazyVim starter — copy once from the flake-pinned store path, leave
+  # existing config alone (must stay writable for lazy-lock.json; #223).
   home.activation.lazyvimStarter = {
     after = [ "writeBoundary" ];
     before = [ ];
     data = ''
       if [ ! -e "$HOME/.config/nvim" ]; then
-        ${pkgs.git}/bin/git clone --depth=1 https://github.com/LazyVim/starter "$HOME/.config/nvim"
-        rm -rf "$HOME/.config/nvim/.git"
+        ${pkgs.coreutils}/bin/mkdir -p "$HOME/.config"
+        ${pkgs.coreutils}/bin/cp -r --no-preserve=mode ${inputs.lazyvim-starter} "$HOME/.config/nvim"
       fi
     '';
   };
