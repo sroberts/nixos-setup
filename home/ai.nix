@@ -140,7 +140,7 @@ in
     settings.model = {
       provider = "custom";
       base_url = "http://localhost:11434/v1";
-      default = "qwen3.6:35b-a3b";
+      default = config.my.ai.models.agent;
       context_length = 131072;
     };
   };
@@ -410,14 +410,16 @@ in
   # services.ollama.loadModels becomes available immediately — including ones
   # not bound to a role below, which stay selectable in the model picker.
   #
-  # Top-level `models` binds crush's two agent roles:
-  #   - large (coder agent): qwen3.8 — 27B with a 256K context and tool use,
-  #     built for coding and long-horizon agentic work, which is exactly this
-  #     role. The long context is the real win over gpt-oss:20b for coding:
-  #     more of a repo fits in one conversation.
-  #   - small (task agent):  gpt-oss:20b — meant to be the faster of the two.
-  #     Still larger than ideal; llama3.2 (2 GB, already pulled) would restore
-  #     a genuine speed difference if task-agent latency ever grates.
+  # Top-level `models` binds crush's two agent roles to the shared Ollama model
+  # roles (`config.my.ai.models`, mirroring `services.ollama.loadModels` in
+  # profiles/desktop.nix; #235):
+  #   - large (coder agent): `agent` (`qwen3.6:35b-a3b` — 22 GB MoE, 3B active,
+  #     256K context, vision + tool use; same default as Hermes so both share
+  #     one warm model in Ollama).
+  #   - small (task agent):  `fast` (`nemotron-3.5-bolt:e4b` — ~3.1 GB loaded,
+  #     4B effective active; fast enough for helper tasks, dictation cleanup,
+  #     and quick-ask).
+  #   - `alt` (`gemma4:26b-a4b`) stays pulled and selectable in the picker.
   #
   # MCP servers — mirror what Claude Code would use where it's portable:
   #   - context7:      up-to-date library docs; remote HTTP (no auth for
@@ -460,11 +462,11 @@ in
     models = {
       large = {
         provider = "ollama";
-        model = "qwen3.8";
+        model = config.my.ai.models.agent;
       };
       small = {
         provider = "ollama";
-        model = "gpt-oss:20b";
+        model = config.my.ai.models.fast;
       };
     };
     mcp = {

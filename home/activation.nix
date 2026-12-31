@@ -309,7 +309,7 @@
             re-pick it if Typora still has the old name selected)
       - [ ] Chromium extensions: sign in to 1Password / Obsidian Web Clipper / Instapaper (the extensions install themselves via profiles/desktop.nix)
       - [ ] Sign in to Slack, Discord, Signal, Zoom
-      - [ ] AnythingLLM Desktop: first launch → Settings → LLM Preference → **Ollama** → Base URL `http://localhost:11434`, then pick a model from `ollama list` (e.g. `gpt-oss:20b`). Data lives under `~/.config/AnythingLLM/` (or `~/.local/share/AnythingLLM/`); nothing is stored in the Nix store.
+      - [ ] AnythingLLM Desktop: first launch → Settings → LLM Preference → **Ollama** → Base URL `http://localhost:11434`, then pick a model from `ollama list` (e.g. `qwen3.6:35b-a3b`). Data lives under `~/.config/AnythingLLM/` (or `~/.local/share/AnythingLLM/`); nothing is stored in the Nix store.
       - [ ] wishlist Tailscale discovery: run `wishlist-ts-setup`. It points you at
             https://login.tailscale.com/admin/settings/oauth to generate an OAuth
             client (tick ONLY `devices:read`), then prompts for the id and secret and
