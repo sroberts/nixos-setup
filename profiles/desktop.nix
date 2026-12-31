@@ -563,58 +563,32 @@ in
     # unloads between sessions and every new one waits for the reload.
     environmentVariables.OLLAMA_KEEP_ALIVE = "24h";
     # Pulled on first start by ollama-model-loader.service.
+    # Trimmed to three explicit roles (#235) so Hermes, Crush, voxtype, and
+    # quick-ask share one coherent set instead of pulling 8 overlapping models
+    # (~80 GB). Pull any one-off comparison models by hand via `ollama pull`.
+    #
+    # Keep in sync with `config.my.ai.models` in home/options.nix:
+    #   - agent : qwen3.6:35b-a3b       — ~22 GB MoE (3B active, vision + tools
+    #             + thinking, 256K ctx). Default for Hermes and Crush `large`.
+    #   - fast  : nemotron-3.5-bolt:e4b — ~7.2 GB on disk (~3.1 GB loaded with
+    #             q8_0 KV, 4B effective active, vision + tools + thinking).
+    #             Crush `small` task agent, voxtype dictation post-processing
+    #             (`think: false`, ~1s warm), and the quick-ask box.
+    #   - alt   : gemma4:26b-a4b        — ~18 GB MoE (4B active, tools +
+    #             thinking, 256K ctx). Side-by-side comparison model.
     loadModels = [
-      "llama3.2"
-      "gemma4:latest"
-      "gpt-oss:20b"
-      "lfm2.5-thinking"
-      # 27B, ~16.5 GB, 256K context, vision + tool use. Bound to crush's
-      # large/coder role in home.nix. Comfortable here: 93 GB RAM, and the
-      # 780M iGPU shares system memory rather than being capped at a fixed
-      # VRAM size. `qwen3.8:27b` is the same manifest as `:latest`.
-      "qwen3.8"
-      # d1 — 3.7 GB, multimodal (its manifest carries a `projector` layer
-      # alongside the model). Pulled and available, but deliberately bound to
-      # NO crush role: see home.nix, where the ollama provider leaves its
-      # model list empty, so auto-discovery lists every pulled model in the
-      # picker without any of them being wired to an agent role.
-      "d1"
-      # Hermes Agent's two candidate models (home.nix picks one). Both are
-      # MoE with 3-4B active parameters, so they stay fast where a dense
-      # ~30B (qwen3.8, gemma4:31b) would not, and both carry tools +
-      # thinking with a 256K window, above Hermes' 64K minimum.
-      #   qwen3.6:35b-a3b — 22 GB, vision. Hermes' default.
-      #   gemma4:26b-a4b  — 18 GB, same family as gemma4:31b, the model
-      #                     Hermes' own Ollama guide recommends.
       "qwen3.6:35b-a3b"
+      "nemotron-3.5-bolt:e4b"
       "gemma4:26b-a4b"
 
-      # inkling-2-mini (26b-a5b) is NOT here: its manifest says
-      # `requires: 0.40.18` and nixpkgs has 0.40.16 (2026-11-27). Same size
-      # class as the two above; add it once nixpkgs catches up if it is worth
-      # comparing.
+      # NVIDIA Dory 2.0 4B (nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) is NOT
+      # here yet: its looped/recurrent architecture requires an unmerged
+      # llama.cpp PR (ggml-org/llama.cpp#32766) and is not yet supported by
+      # stock Ollama. Revisit for the `fast` role once Ollama adds native
+      # support.
 
-      # lfm3 and lfm3-audio are NOT here, and cannot be yet. Both are gated on
-      # a newer runtime than nixpkgs ships:
-      #
-      #   Error: model requires ollama version v0.40.13 or newer
-      #          (current version is v0.40.4)
-      #
-      # and this is not a pin we can escape by updating: nixos-unstable is at
-      # ollama 0.40.11 as of 2026-11-02, still short of 0.40.13. Listing them
-      # anyway is actively harmful rather than merely useless — the pull is a
-      # hard error, so ollama-model-loader.service exits non-zero and systemd
-      # restart-loops it indefinitely, which is exactly what happened when
-      # they were first added here.
-      #
-      # Worth knowing for next time: `ollama pull` fails at the MANIFEST stage,
-      # so this is not catchable by checking that the model exists in the
-      # registry (all three returned HTTP 200 from
-      # registry.ollama.ai/v2/library/<name>/manifests/latest). Only the pull,
-      # or reading the required version out of the manifest, tells you.
-      #
-      # Revisit once nixpkgs carries ollama >= 0.40.13: re-add both names and
-      # rebuild. `nix eval nixpkgs#ollama.version` is the one-line check.
+      # inkling-2-mini (26b-a5b) is NOT here: same size class as the two MoE
+      # models above; pull by hand if comparing.
     ];
   };
 

@@ -26,5 +26,15 @@
       internal = true;
       description = "Optional leading comment block prepended to ~/.config/umbriel/config.toml before validation (e.g. keybind group metadata for soul/umbriel-keybinds).";
     };
+    ai.models = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {
+        agent = "qwen3.6:35b-a3b";
+        fast = "nemotron-3.5-bolt:e4b";
+        alt = "gemma4:26b-a4b";
+      };
+      internal = true;
+      description = "Shared local Ollama model roles (mirrors services.ollama.loadModels in profiles/desktop.nix).";
+    };
   };
 }
