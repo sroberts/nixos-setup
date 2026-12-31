@@ -115,14 +115,22 @@
   ############################################################
   # Ollama — Radeon 840M iGPU (Ryzen AI 5 340, gfx1152) ROCm wiring
   ############################################################
-  # Switch to pkgs.ollama (cpu) or pkgs.ollama-vulkan if ROCm crashes.
+  # Switch to pkgs.ollama (cpu) or pkgs.ollama-vulkan if ROCm crashes or
+  # benchmarks slower on this iGPU.
   services.ollama = {
     package = pkgs.ollama-rocm;
     # The 840M reports gfx1152, which ollama-rocm has no rocBLAS kernels for;
     # 11.5.0 maps it to gfx1150 (Strix Point), the nearest RDNA 3.5 target.
     rocmOverrideGfx = "11.5.0";
-    # Ollama skips integrated GPUs unless explicitly opted in.
-    environmentVariables.OLLAMA_IGPU_ENABLE = "1";
+    environmentVariables = {
+      # Ollama skips integrated GPUs unless explicitly opted in.
+      OLLAMA_IGPU_ENABLE = "1";
+      # Flash Attention + 8-bit quantized KV cache (#234): halves KV cache RAM
+      # vs f16 (important for Hermes's 131K context window on ~20 GB models)
+      # and speeds up long-context attention.
+      OLLAMA_FLASH_ATTENTION = "1";
+      OLLAMA_KV_CACHE_TYPE = "q8_0";
+    };
   };
 
   # Framework EC monitor/control TUI: fan curves, battery charge limit,
