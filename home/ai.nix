@@ -492,6 +492,9 @@ in
       playwright = {
         type = "stdio";
         command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
+        env = {
+          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
+        };
       };
       agent-browser = {
         type = "stdio";
@@ -501,6 +504,9 @@ in
           "--tools"
           "core,state,debug,tabs"
         ];
+        env = {
+          AGENT_BROWSER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+        };
       };
     };
   };

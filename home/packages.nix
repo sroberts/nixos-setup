@@ -77,13 +77,8 @@
       pythonMetadataCheckPhase = ":";
     })
     config.my.packages.qq
-    # pipx itself is still NOT installed via Nix: build-time deps in current
-    # nixos-unstable (black, black[extras], nox) cycle through transient
-    # failures. Install pipx + jsongrep (not in nixpkgs) manually post-boot
-    # (mise provides python):
-    #   pip install --user pipx
-    #   pipx ensurepath
-    #   pipx install jsongrep
+    jsongrep # binary is `jg`; replaces manual pipx install (#225)
+    playdate-sdk # PlaydateSimulator + pdc + pdutil; replaces manual download (#225)
 
     # Wayland / niri ergonomics
     wl-clipboard
