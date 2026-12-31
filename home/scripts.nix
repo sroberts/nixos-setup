@@ -1096,6 +1096,25 @@ let
     text = builtins.readFile ../assets/agent-statusline/statusline.sh;
   };
 
+  # Stdio wrapper for nixpkgs' `github-mcp-server` that pulls the active token
+  # from `gh auth token` at launch time. Works identically across Crush, Claude
+  # Code, Hermes, and Antigravity (none of which need shell-expansion support
+  # in JSON headers, and no PAT ever lives in the repo or /nix/store; #233).
+  githubMcp = pkgs.writeShellApplication {
+    name = "github-mcp";
+    runtimeInputs = [
+      pkgs.gh
+      pkgs.github-mcp-server
+    ];
+    text = ''
+      token=$(gh auth token 2>/dev/null || true)
+      if [ -n "$token" ]; then
+        export GITHUB_PERSONAL_ACCESS_TOKEN="$token"
+      fi
+      exec github-mcp-server stdio
+    '';
+  };
+
 in
 {
   my.scripts = {
@@ -1111,6 +1130,7 @@ in
       osUpdate
       osDiff
       agentStatusline
+      githubMcp
       ;
   };
 }

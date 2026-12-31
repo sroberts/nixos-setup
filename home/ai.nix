@@ -81,8 +81,91 @@ let
 
   herdrAppSettingsJson = pkgs.writeText "herdr-app-settings.json" (builtins.toJSON herdrAppSettings);
 
+  # Canonical MCP servers shared across every AI agent on this host (#233):
+  # Crush, Claude Code, Hermes, and Antigravity CLI. Defined once here and
+  # rendered into each agent's native schema below so they never drift apart.
+  # All stdio servers run from locked nixpkgs store paths (no unversioned npx).
+  mcpServers = {
+    context7 = {
+      transport = "http";
+      url = "https://mcp.context7.com/mcp";
+      description = "Up-to-date library documentation (remote HTTP)";
+    };
+    github = {
+      transport = "stdio";
+      command = "${config.my.scripts.githubMcp}/bin/github-mcp";
+      args = [ ];
+      env = { };
+      description = "GitHub repos, issues, and PRs (via gh auth token)";
+    };
+    memory = {
+      transport = "stdio";
+      command = "${pkgs.mcp-server-memory}/bin/mcp-server-memory";
+      args = [ ];
+      env = {
+        MEMORY_FILE_PATH = "${config.home.homeDirectory}/.local/share/crush/memory.json";
+      };
+      description = "Cross-session knowledge-graph memory";
+    };
+    playwright = {
+      transport = "stdio";
+      command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
+      args = [ ];
+      env = {
+        PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
+      };
+      description = "Playwright browser automation";
+    };
+    agent-browser = {
+      transport = "stdio";
+      command = "${pkgs.agent-browser}/bin/agent-browser";
+      args = [
+        "mcp"
+        "--tools"
+        "core,state,debug,tabs"
+      ];
+      env = {
+        AGENT_BROWSER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+      };
+      description = "Vercel agent-browser automation CLI";
+    };
+  };
+
+  renderTypedMcp =
+    _name: s:
+    if s.transport == "http" then
+      {
+        type = "http";
+        inherit (s) url;
+      }
+    else
+      {
+        type = "stdio";
+        inherit (s) command;
+      }
+      // lib.optionalAttrs (s.args != [ ]) { inherit (s) args; }
+      // lib.optionalAttrs (s.env != { }) { inherit (s) env; };
+
+  renderUntypedMcp =
+    _name: s:
+    if s.transport == "http" then
+      {
+        inherit (s) url;
+      }
+    else
+      {
+        inherit (s) command;
+      }
+      // lib.optionalAttrs (s.args != [ ]) { inherit (s) args; }
+      // lib.optionalAttrs (s.env != { }) { inherit (s) env; };
+
+  claudeMcpServersJson = pkgs.writeText "claude-mcp-servers.json" (
+    builtins.toJSON (lib.mapAttrs renderTypedMcp mcpServers)
+  );
+
 in
 {
+  my.ai.mcpServers = mcpServers;
   # Hermes Agent (Nous Research): the `hermes` CLI on PATH, plus Hermes
   # Desktop (`desktop.enable`), the Electron app, with a launcher entry. The
   # desktop app is a passthru of `package`, so it runs the same Nix-built
@@ -137,11 +220,15 @@ in
   # session needs to hold. 131072 is twice Hermes' 64K minimum for tool use.
   services.hermes-agent = {
     enable = true;
-    settings.model = {
-      provider = "custom";
-      base_url = "http://localhost:11434/v1";
-      default = config.my.ai.models.agent;
-      context_length = 131072;
+    settings = {
+      model = {
+        provider = "custom";
+        base_url = "http://localhost:11434/v1";
+        default = config.my.ai.models.agent;
+        context_length = 131072;
+      };
+      # Shared MCP servers (#233), rendered in Hermes's native YAML schema.
+      mcp_servers = lib.mapAttrs renderUntypedMcp mcpServers;
     };
   };
 
@@ -469,48 +556,54 @@ in
         model = config.my.ai.models.fast;
       };
     };
-    mcp = {
-      context7 = {
-        type = "http";
-        url = "https://mcp.context7.com/mcp";
-      };
-      memory = {
-        type = "stdio";
-        command = "${pkgs.mcp-server-memory}/bin/mcp-server-memory";
-        env = {
-          MEMORY_FILE_PATH = "${config.home.homeDirectory}/.local/share/crush/memory.json";
-        };
-      };
-      github = {
-        type = "http";
-        url = "https://api.githubcopilot.com/mcp/";
-        # Reuse the token gh CLI is already holding — no PAT stored anywhere,
-        # rotates whenever `gh auth refresh` runs. Crush expands $(...) at
-        # config load; an empty result drops the header (per crush semantics),
-        # which the GH MCP will answer with 401 → clean failure if gh isn't
-        # authenticated yet.
-        headers.Authorization = "Bearer $(${pkgs.gh}/bin/gh auth token)";
-      };
-      playwright = {
-        type = "stdio";
-        command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
-        env = {
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
-        };
-      };
-      agent-browser = {
-        type = "stdio";
-        command = "${pkgs.agent-browser}/bin/agent-browser";
-        args = [
-          "mcp"
-          "--tools"
-          "core,state,debug,tabs"
-        ];
-        env = {
-          AGENT_BROWSER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
-        };
-      };
+    mcp = lib.mapAttrs renderTypedMcp mcpServers;
+  };
+
+  # Antigravity CLI global MCP config (~/.gemini/config/mcp_config.json; #233).
+  home.file.".gemini/config/mcp_config.json" = {
+    text = builtins.toJSON {
+      mcpServers = lib.mapAttrs renderUntypedMcp mcpServers;
     };
+    force = true;
+  };
+
+  # Claude Code user-scope MCP servers (~/.claude.json `mcpServers`; #233).
+  # Claude Code rewrites ~/.claude.json at runtime (caches, stats, projects),
+  # so we merge only `mcpServers` with jq (same pattern as herdrAppSettings and
+  # agentStatusline) rather than symlinking the file.
+  home.activation.claudeMcpServers = {
+    after = [ "writeBoundary" ];
+    before = [ ];
+    data = ''
+      # Ensure the shared memory MCP backing directory exists on fresh installs.
+      ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/.local/share/crush"
+
+      F="$HOME/.claude.json"
+      WANT="${claudeMcpServersJson}"
+      if [ -f "$F" ]; then
+        if ! ${pkgs.jq}/bin/jq -e . "$F" >/dev/null 2>&1; then
+          echo "claude-mcp: $F is not valid JSON; leaving it untouched" >&2
+        else
+          TMP=$(${pkgs.coreutils}/bin/mktemp "$HOME/.claude.json.XXXXXX")
+          if ${pkgs.jq}/bin/jq --slurpfile want "$WANT" \
+               '.mcpServers = ((.mcpServers // {}) * $want[0])' "$F" > "$TMP"; then
+            ${pkgs.coreutils}/bin/chmod 0600 "$TMP"
+            ${pkgs.coreutils}/bin/mv "$TMP" "$F"
+          else
+            ${pkgs.coreutils}/bin/rm -f "$TMP"
+            echo "claude-mcp: failed to merge mcpServers into $F" >&2
+          fi
+        fi
+      else
+        TMP=$(${pkgs.coreutils}/bin/mktemp "$HOME/.claude.json.XXXXXX")
+        if ${pkgs.jq}/bin/jq -n --slurpfile want "$WANT" '{mcpServers: $want[0]}' > "$TMP"; then
+          ${pkgs.coreutils}/bin/chmod 0600 "$TMP"
+          ${pkgs.coreutils}/bin/mv "$TMP" "$F"
+        else
+          ${pkgs.coreutils}/bin/rm -f "$TMP"
+        fi
+      fi
+    '';
   };
 
 }

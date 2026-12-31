@@ -36,5 +36,11 @@
       internal = true;
       description = "Shared local Ollama model roles (mirrors services.ollama.loadModels in profiles/desktop.nix).";
     };
+    ai.mcpServers = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      description = "Canonical MCP server definitions shared across Crush, Claude Code, Hermes, Antigravity, and the agent machine map.";
+    };
   };
 }
