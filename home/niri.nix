@@ -71,6 +71,14 @@
         open-fullscreen = true;
         open-focused = true;
       }
+      {
+        match._props.app-id._raw = ''r#"^dev\.sjr\.quick-ask$"#'';
+        open-floating = true;
+        open-focused = true;
+        opacity = 0.94;
+        default-column-width.fixed = 900;
+        default-window-height.fixed = 620;
+      }
     ];
     # Noctalia publishes blur regions for its own layer surfaces whenever
     # ext-background-effect is available, so no rule is needed to turn blur
@@ -533,6 +541,13 @@
           "toggle"
           "--profile"
           "prompt"
+        ];
+      };
+      "Mod+Alt+A" = {
+        _props.hotkey-overlay-title = "Quick Ask (Local LLM → Claude)";
+        spawn = [
+          "${config.my.scripts.quickAsk}/bin/quick-ask"
+          "--window"
         ];
       };
 

@@ -49,6 +49,7 @@
     # On PATH too (the desktop entries call it by store path) so binds,
     # launch-or-focus and the shell can open a web app the same way.
     config.my.scripts.webappLaunch
+    config.my.scripts.quickAsk
     glow
     gh
     railway
