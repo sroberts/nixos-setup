@@ -521,10 +521,20 @@
         ];
       };
 
-      # Dictation has no niri bind: it is hold-Right-Ctrl, read by voxtype's
-      # own evdev listener (services.voxtype below). niri binds fire on key
-      # PRESS only and can't bind a bare modifier, so they can't do
-      # push-to-talk.
+      # Default dictation is hold-Right-Ctrl (push-to-talk via voxtype's evdev
+      # listener). Mod+Alt+V toggles the `prompt` profile (#236), which runs
+      # speech through the local fast Ollama model to format a clean coding-agent
+      # prompt and types it into the focused window.
+      "Mod+Alt+V" = {
+        _props.hotkey-overlay-title = "Dictate Agent Prompt (Toggle)";
+        spawn = [
+          "${config.services.voxtype.package}/bin/voxtype"
+          "record"
+          "toggle"
+          "--profile"
+          "prompt"
+        ];
+      };
 
       # Session
       "Mod+Shift+E".quit = [ ];

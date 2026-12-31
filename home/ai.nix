@@ -361,6 +361,13 @@ in
           "clipboard"
         ];
         fallback_to_clipboard = true;
+        # Pipe raw transcriptions through the local fast Ollama model to clean
+        # up punctuation and filler words (#236); voxtype falls back to the raw
+        # transcription automatically if Ollama is unavailable or times out.
+        post_process = {
+          command = "${config.my.scripts.voxtypePostprocess}/bin/voxtype-postprocess cleanup";
+          timeout_ms = 10000;
+        };
         notification = {
           # "Recording Started" when listening begins, the transcript when
           # it's done; the Noctalia plugin's overlay shows a live level meter.
@@ -369,6 +376,12 @@ in
           on_transcription = true;
           on_no_speech = false;
         };
+      };
+      # Prompt profile (triggered via Mod+Alt+V in niri/Umbriel): turns spoken
+      # requests into concise, structured AI-agent prompts (#236).
+      profiles.prompt = {
+        post_process_command = "${config.my.scripts.voxtypePostprocess}/bin/voxtype-postprocess prompt";
+        output_mode = "type";
       };
     };
   };
