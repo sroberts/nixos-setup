@@ -43,69 +43,27 @@
     '';
   };
 
-  # CyberChef — no nixpkgs package; pull the latest release zip
-  home.activation.cyberchef = {
-    after = [ "writeBoundary" ];
-    before = [ ];
-    data = ''
-      DEST="$HOME/.local/share/cyberchef"
-      LAUNCHER="$HOME/.local/bin/cyberchef"
-      if [ ! -x "$LAUNCHER" ] || [ ! -d "$DEST" ]; then
-        TMP=$(${pkgs.coreutils}/bin/mktemp -d)
-        URL=$(${pkgs.curl}/bin/curl -fsSL https://api.github.com/repos/gchq/CyberChef/releases/latest \
-              | ${pkgs.gnugrep}/bin/grep -oE '"browser_download_url": *"[^"]+\.zip"' \
-              | ${pkgs.coreutils}/bin/head -1 \
-              | ${pkgs.gnused}/bin/sed -E 's/.*"(https[^"]+)".*/\1/')
-        if [ -n "$URL" ]; then
-          ${pkgs.curl}/bin/curl -fsSL -o "$TMP/cc.zip" "$URL" && {
-            ${pkgs.coreutils}/bin/mkdir -p "$DEST" "$HOME/.local/bin"
-            ${pkgs.unzip}/bin/unzip -q -o "$TMP/cc.zip" -d "$DEST"
-            IDX=$(${pkgs.findutils}/bin/find "$DEST" -maxdepth 3 -name 'CyberChef_v*.html' -print -quit)
-            [ -z "$IDX" ] && IDX=$(${pkgs.findutils}/bin/find "$DEST" -maxdepth 3 -name 'index.html' -print -quit)
-            if [ -n "$IDX" ]; then
-              ${pkgs.coreutils}/bin/printf '#!/usr/bin/env bash\nxdg-open "%s"\n' "$IDX" > "$LAUNCHER"
-              ${pkgs.coreutils}/bin/chmod +x "$LAUNCHER"
-            fi
-          }
-        fi
-        ${pkgs.coreutils}/bin/rm -rf "$TMP"
-      fi
-    '';
+  # Impeccable — AI frontend design skill + static native engine binary for
+  # Claude Code and Antigravity CLI, packaged from pinned GitHub releases in
+  # pkgs/impeccable-skill.nix (#213). Replaces the old switch-time `npx` hook.
+  home.file.".claude/skills/impeccable" = {
+    source = "${config.my.packages.impeccable-skill}/claude";
+    force = true;
+  };
+  home.file.".gemini/skills/impeccable" = {
+    source = "${config.my.packages.impeccable-skill}/gemini";
+    force = true;
   };
 
-  # Impeccable — AI design skill for Claude Code (https://impeccable.style).
-  # Not in nixpkgs; installed via `npx impeccable install`, which auto-detects
-  # the coding tool and writes the skill under .claude/skills/. Run from $HOME
-  # so its "project" install lands in the *global* skills dir (~/.claude/skills/,
-  # available in every project).
-  #
-  # Two things this hook has to paper over, both because home-manager runs
-  # activation with a bare PATH (coreutils/findutils/grep/sed only — no node,
-  # no shell) and no TTY:
-  #   1. The installer prompts for target + location. Redirecting stdin from
-  #      /dev/null makes those reads hit EOF and take the defaults
-  #      (detected-harnesses / project), so it never blocks on a missing TTY.
-  #   2. npx spawns child processes that need `node` AND a shell on PATH. With
-  #      the bare activation PATH those fail with `spawn sh ENOENT` / `node:
-  #      not found` and nothing installs. So prepend nodejs to PATH and point
-  #      npm's script-shell at bash (nixpkgs bash has bin/bash but no bin/sh,
-  #      which is exactly the `sh` npm can't find otherwise).
-  # `.claude` is pre-created so auto-detection resolves to Claude Code on a
-  # fresh box; guard on the installed skill dir so reruns are a no-op; --yes so
-  # npx never stops to confirm the one-off package download; `|| true` so a
-  # network hiccup doesn't fail the rebuild (next switch retries, like cyberchef).
-  home.activation.impeccable = {
-    after = [ "writeBoundary" ];
-    before = [ ];
-    data = ''
-      if [ ! -d "$HOME/.claude/skills/impeccable" ]; then
-        ${pkgs.coreutils}/bin/mkdir -p "$HOME/.claude"
-        ( cd "$HOME" \
-          && PATH="${pkgs.nodejs}/bin:$PATH" \
-             npm_config_script_shell="${pkgs.bash}/bin/bash" \
-             ${pkgs.nodejs}/bin/npx --yes impeccable install </dev/null ) 2>&1 || true
-      fi
-    '';
+  # Unslop — AI UI design/de-slopping skill (heydamir/unslop) pinned in
+  # pkgs/unslop-skill.nix and linked for Claude Code and Antigravity CLI.
+  home.file.".claude/skills/unslop" = {
+    source = config.my.packages.unslop-skill;
+    force = true;
+  };
+  home.file.".gemini/skills/unslop" = {
+    source = config.my.packages.unslop-skill;
+    force = true;
   };
 
   # `framework` skill for Claude Code — framework_tool usage for this laptop's
