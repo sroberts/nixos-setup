@@ -209,6 +209,9 @@
             {
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
+              # Move aside pre-existing unmanaged files instead of failing
+              # activation on switch (#240).
+              home-manager.backupFileExtension = "hm-bak";
               home-manager.extraSpecialArgs = { inherit inputs; };
               home-manager.sharedModules = [ ./modules/umbriel-validate.nix ];
             }
