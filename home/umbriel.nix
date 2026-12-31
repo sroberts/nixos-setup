@@ -566,6 +566,11 @@ let
       binds."Mod+Alt+V" =
         noRepeat "spawn ${config.services.voxtype.package}/bin/voxtype record toggle --profile prompt";
     }
+    {
+      title = "Quick Ask (local LLM → Claude)";
+      category = "Apps";
+      binds."Mod+Alt+A" = noRepeat "spawn ${config.my.scripts.quickAsk}/bin/quick-ask --window";
+    }
 
     # ── Session ─────────────────────────────────────────────────────────────
     {
@@ -915,6 +920,17 @@ in
           default_focused = true;
           opacity = 1.0;
           window_effect = "scanlines";
+        }
+        {
+          match.app_id = "^dev\\.sjr\\.quick-ask$";
+          default_floating = true;
+          default_focused = true;
+          opacity = 0.94;
+          blur = true;
+          default_floating_size_px = {
+            width = 900;
+            height = 620;
+          };
         }
         {
           match.app_id = "^dev\\.noctalia\\.Noctalia$";
