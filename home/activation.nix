@@ -129,43 +129,6 @@
     '';
   };
 
-  # Move a pre-existing wishlist Tailscale credential out of
-  # ~/.config/wishlist, which turned out to be one of wishlist's own config
-  # candidates (see the wishlist notes above). Anyone who ran
-  # wishlist-ts-setup before this fix has the file at the old path and a
-  # directory that makes plain `wishlist` abort; both have to go.
-  #
-  # Mode is preserved by `mv`, and the content is never read or echoed. The
-  # rmdir is deliberately non-forcing: if anything else is in there it stays
-  # and is reported, rather than being deleted on the user's behalf.
-  home.activation.wishlistTsCredMigrate = {
-    after = [ "writeBoundary" ];
-    before = [ ];
-    data = ''
-      OLD_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/wishlist"
-      OLD="$OLD_DIR/tailscale-oauth"
-      NEW_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/wishlist-ts"
-      NEW="$NEW_DIR/oauth"
-
-      if [ -e "$OLD" ] && [ ! -e "$NEW" ]; then
-        ${pkgs.coreutils}/bin/install -d -m 0700 "$NEW_DIR"
-        ${pkgs.coreutils}/bin/mv "$OLD" "$NEW"
-        echo "wishlist: moved Tailscale credential to $NEW"
-      fi
-
-      # An empty directory at the old path is still fatal to `wishlist`.
-      if [ -d "$OLD_DIR" ]; then
-        if ${pkgs.coreutils}/bin/rmdir "$OLD_DIR" 2>/dev/null; then
-          echo "wishlist: removed $OLD_DIR (it shadowed wishlist's own config path)"
-        else
-          echo "wishlist: WARNING $OLD_DIR still exists and is not empty." >&2
-          echo "wishlist: plain \`wishlist\` will abort with \"is a directory\"" >&2
-          echo "wishlist: until it is moved aside." >&2
-        fi
-      fi
-    '';
-  };
-
   # Wallpaper library — seeds ~/Pictures/Wallpapers with the assets in
   # ../assets/wallpapers/. Copy-once per file: if a wallpaper already exists
   # at the destination (user replaced it, deleted-and-recreated it, or picked
