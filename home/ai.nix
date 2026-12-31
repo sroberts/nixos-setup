@@ -433,16 +433,15 @@ in
   #                    authenticated yet, the header resolves empty and gets
   #                    dropped; the MCP will 401 cleanly.
   #   - playwright:    browser automation (Microsoft's active replacement
-  #                    for the archived puppeteer reference server).
-  #                    First run downloads Chromium under ~/.cache/ms-playwright.
-  #   - agent-browser: Vercel's browser-automation CLI. Invoked via npx
-  #                    because pkgs.agent-browser is 0.27.0 and the `mcp`
-  #                    subcommand only landed in 0.28.0. First run
-  #                    downloads its bundled Chromium; see TODO.md for the
-  #                    one-time `agent-browser install` step.
+  #                    for the archived puppeteer reference server), pinned via
+  #                    `pkgs.playwright-mcp` (which wraps nixpkgs' Playwright
+  #                    browsers out of the box).
+  #   - agent-browser: Vercel's browser-automation CLI (`pkgs.agent-browser`,
+  #                    0.41.1+ ships the `mcp` subcommand natively).
   #
-  # Node is pulled from pkgs.nodejs by absolute store path so crush finds
-  # `npx` even when the invocation happens outside a mise-shim shell.
+  # All three stdio MCP servers run directly from locked nixpkgs store paths
+  # instead of unversioned `npx -y` downloads (#214), so cold starts need no
+  # network fetch and no multi-minute init timeouts.
   #
   # NOTE: this is a store-path symlink (read-only). Crush's built-in
   # `crush-config` skill writes here to persist model swaps — that call
@@ -475,18 +474,10 @@ in
       };
       memory = {
         type = "stdio";
-        command = "${pkgs.nodejs}/bin/npx";
-        args = [
-          "-y"
-          "@modelcontextprotocol/server-memory"
-        ];
+        command = "${pkgs.mcp-server-memory}/bin/mcp-server-memory";
         env = {
           MEMORY_FILE_PATH = "${config.home.homeDirectory}/.local/share/crush/memory.json";
         };
-        # First launch cold-downloads the package from npm before stdio is
-        # ready; crush's default 15s init window isn't enough. Subsequent
-        # launches hit npx's cache and start in <1s.
-        timeout = 300;
       };
       github = {
         type = "http";
@@ -500,26 +491,16 @@ in
       };
       playwright = {
         type = "stdio";
-        command = "${pkgs.nodejs}/bin/npx";
-        args = [
-          "-y"
-          "@playwright/mcp"
-        ];
-        timeout = 300;
+        command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
       };
       agent-browser = {
         type = "stdio";
-        command = "${pkgs.nodejs}/bin/npx";
+        command = "${pkgs.agent-browser}/bin/agent-browser";
         args = [
-          "-y"
-          "agent-browser"
           "mcp"
           "--tools"
           "core,state,debug,tabs"
         ];
-        # Longer than the others because agent-browser's postinstall also
-        # unpacks its bundled Chromium (~150 MiB) the first time.
-        timeout = 600;
       };
     };
   };
