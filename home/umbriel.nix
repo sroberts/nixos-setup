@@ -560,6 +560,12 @@ let
       category = "Capture";
       binds."Mod+Alt+C" = noRepeat "spawn noctalia msg color-pick";
     }
+    {
+      title = "Dictate agent prompt (toggle)";
+      category = "Capture";
+      binds."Mod+Alt+V" =
+        noRepeat "spawn ${config.services.voxtype.package}/bin/voxtype record toggle --profile prompt";
+    }
 
     # ── Session ─────────────────────────────────────────────────────────────
     {
