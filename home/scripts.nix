@@ -198,6 +198,20 @@ let
     };
     text = builtins.readFile ./scripts/quick-ask.sh;
   };
+
+  # Launch LocalSend with on-demand firewall access (#229): opens TCP/UDP 53317
+  # via `localsend-firewall.service` (nftables `@temp-ports`, Polkit-authorized
+  # for the active local session) while LocalSend is running and closes it on
+  # exit.
+  localsendShare = pkgs.writeShellApplication {
+    name = "localsend-share";
+    runtimeInputs = [
+      pkgs.localsend
+      pkgs.procps
+      pkgs.systemd
+    ];
+    text = builtins.readFile ./scripts/localsend-share.sh;
+  };
 in
 {
   my.scripts = {
@@ -216,6 +230,7 @@ in
       githubMcp
       voxtypePostprocess
       quickAsk
+      localsendShare
       ;
   };
 }

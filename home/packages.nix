@@ -50,6 +50,7 @@
     # launch-or-focus and the shell can open a web app the same way.
     config.my.scripts.webappLaunch
     config.my.scripts.quickAsk
+    config.my.scripts.localsendShare
     glow
     gh
     railway
@@ -165,4 +166,26 @@
     config.my.scripts.osUpdate
     config.my.scripts.osDiff
   ];
+
+  # Shadow upstream LocalSend.desktop so launching LocalSend from Noctalia's
+  # launcher goes through `localsend-share` (opens port 53317 on demand and
+  # closes it when LocalSend exits).
+  xdg.desktopEntries.LocalSend = {
+    name = "LocalSend";
+    genericName = "File Transfer";
+    comment = "Open source cross-platform alternative to AirDrop";
+    exec = "${config.my.scripts.localsendShare}/bin/localsend-share %U";
+    icon = "localsend";
+    categories = [
+      "GTK"
+      "FileTransfer"
+      "Network"
+      "Utility"
+    ];
+    settings = {
+      Keywords = "Sharing;LAN;Files";
+      StartupNotify = "true";
+      StartupWMClass = "org.localsend.localsend_app";
+    };
+  };
 }
