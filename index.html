@@ -96,7 +96,7 @@
     <div class="code">
       <button type="button" class="copy" data-copy="qs">Copy</button>
 <pre id="qs"><code>nix flake init -t github:sroberts/nixos-setup#python
-git init && git add -A
+git init &amp;&amp; git add -A
 nix develop -c python --version</code></pre>
     </div>
     <p>The last command prints the devShell's Python version. The NixOS modules are self-contained, so you can import them by path from your own flake:</p>
