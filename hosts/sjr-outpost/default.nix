@@ -51,4 +51,10 @@
     enable = true;
     backup.enable = true;
   };
+
+  # Target directory for daily Tailscale SFTP restic backups pushed from
+  # desktop hosts (`services.restic.backups.outpost` in profiles/desktop/backup.nix).
+  systemd.tmpfiles.rules = [
+    "d /home/sroberts/backups/restic 0750 sroberts users -"
+  ];
 }

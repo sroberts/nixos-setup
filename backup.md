@@ -268,6 +268,39 @@ without the password.
 
 ---
 
+## Daily Tailscale backup (`sjr-outpost`)
+
+In addition to the USB `timemachine` drive, `services.restic.backups.outpost`
+pushes a daily encrypted snapshot of `/home/sroberts` (using the same
+`resticExcludes` list and `/etc/restic/home-password`) over Tailscale SFTP to
+`sjr-outpost:/home/sroberts/backups/restic/<host>`.
+
+Because your personal SSH key is passphrase-protected, this unit uses a
+dedicated root-only passphrase-less key at `/etc/restic/outpost-ed25519`
+(outside Nix). Until that file exists — or whenever `sjr-outpost` is offline —
+`restic-backups-outpost.service` skips silently via `ConditionPathExists` and
+`ExecCondition`.
+
+### One-time setup on `sjr-fw13`
+
+```bash
+sudo install -d -m 0700 /etc/restic
+sudo ssh-keygen -t ed25519 -N "" -f /etc/restic/outpost-ed25519 -C "restic@$(hostname)"
+sudo chmod 0400 /etc/restic/outpost-ed25519
+sudo cat /etc/restic/outpost-ed25519.pub
+```
+
+Add the printed public key to `users.users.sroberts.openssh.authorizedKeys.keys`
+in `profiles/base.nix` (public keys are identifiers, safe to commit), rebuild
+`sjr-outpost`, then trigger and verify the first backup:
+
+```bash
+sudo systemctl start restic-backups-outpost
+journalctl -u restic-backups-outpost -n 30
+```
+
+---
+
 ## Test your restores
 
 A backup you have never restored from is a hypothesis, not a backup. Once a
