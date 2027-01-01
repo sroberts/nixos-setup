@@ -2,12 +2,6 @@
 { lib, ... }:
 {
   options.my = {
-    packages = lib.mkOption {
-      type = lib.types.attrsOf lib.types.package;
-      default = { };
-      internal = true;
-      description = "Custom locally packaged derivations (pkgs/*.nix).";
-    };
     scripts = lib.mkOption {
       type = lib.types.attrsOf lib.types.package;
       default = { };

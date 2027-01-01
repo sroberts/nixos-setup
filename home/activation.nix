@@ -47,22 +47,22 @@
   # Claude Code and Antigravity CLI, packaged from pinned GitHub releases in
   # pkgs/impeccable-skill.nix (#213). Replaces the old switch-time `npx` hook.
   home.file.".claude/skills/impeccable" = {
-    source = "${config.my.packages.impeccable-skill}/claude";
+    source = "${pkgs.impeccable-skill}/claude";
     force = true;
   };
   home.file.".gemini/skills/impeccable" = {
-    source = "${config.my.packages.impeccable-skill}/gemini";
+    source = "${pkgs.impeccable-skill}/gemini";
     force = true;
   };
 
   # Unslop — AI UI design/de-slopping skill (heydamir/unslop) pinned in
   # pkgs/unslop-skill.nix and linked for Claude Code and Antigravity CLI.
   home.file.".claude/skills/unslop" = {
-    source = config.my.packages.unslop-skill;
+    source = pkgs.unslop-skill;
     force = true;
   };
   home.file.".gemini/skills/unslop" = {
-    source = config.my.packages.unslop-skill;
+    source = pkgs.unslop-skill;
     force = true;
   };
 

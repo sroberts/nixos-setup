@@ -77,7 +77,7 @@
     (q-text-as-data.overrideAttrs {
       pythonMetadataCheckPhase = ":";
     })
-    config.my.packages.qq
+    qq
     jsongrep # binary is `jg`; replaces manual pipx install (#225)
     playdate-sdk # PlaydateSimulator + pdc + pdutil; replaces manual download (#225)
 
@@ -146,12 +146,12 @@
     # herdr.dev desktop app + its agent server. Separate programs from the
     # TUI above; see the long note in the let block for why these are
     # prebuilt and how self-update is kept switched off.
-    config.my.packages.herdr-app
-    config.my.packages.herdr-core
+    herdr-app
+    herdr-core
 
-    # sroberts/tally — vibepad daemon for herdr; built from source in the
-    # `let` above. Runs via systemd.user.services.tally below.
-    config.my.packages.tally
+    # sroberts/tally — vibepad daemon for herdr (pkgs/tally.nix via overlay).
+    # Runs via systemd.user.services.tally in home/ai.nix.
+    tally
 
     # Update tooling (see os-update / os-diff in the let block; nh itself is
     # programs.nh in profiles/base.nix). On PATH as well as in the scripts'

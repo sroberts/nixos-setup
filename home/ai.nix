@@ -343,7 +343,7 @@ in
       };
       engine = "parakeet";
       parakeet = {
-        model = "${config.my.packages.voxtypeParakeetModel}";
+        model = "${pkgs.voxtype-parakeet-model}";
         # TDT (not CTC) matches the files above; explicit rather than
         # relying on voxtype's directory sniffing.
         model_type = "tdt";
@@ -399,7 +399,7 @@ in
   systemd.user.services.tally = {
     Unit.Description = "tally: herdr agent status for the vibepads";
     Service = {
-      ExecStart = "${config.my.packages.tally}/bin/tally serve --remote --web";
+      ExecStart = "${pkgs.tally}/bin/tally serve --remote --web";
       Restart = "always";
       RestartSec = 2;
     };
