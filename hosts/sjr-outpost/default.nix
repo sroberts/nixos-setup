@@ -36,6 +36,14 @@
   # accumulate on the SD card or USB SSD.
   boot.loader.generic-extlinux-compatible.configurationLimit = 10;
 
+  # Allow push-deploys from sjr-fw13 (`deploy .#sjr-outpost` / `nh os switch
+  # -H sjr-outpost --target-host sroberts@sjr-outpost`; #180) to copy locally
+  # built aarch64 store paths over SSH without signature rejection.
+  nix.settings.trusted-users = [
+    "root"
+    "@wheel"
+  ];
+
   # Outpost service supervisor + daily scheduled service backups.
   # Runs as `sroberts` with home at `/home/sroberts/.outpost` so `outpost` CLI
   # and TUI commands work directly over SSH without sudo or `--home`.
