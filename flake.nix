@@ -89,6 +89,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Noctalia-themed Plymouth boot splash (#283): transitions smoothly from
+    # cold boot and the LUKS passphrase prompt into noctalia-greeter.
+    noctalia-plymouth = {
+      url = "github:VuiMuich/noctalia-plymouth-theme";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     claude-code-nix = {
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -405,6 +405,26 @@
         "type": "github"
       }
     },
+    "noctalia-plymouth": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793561410,
+        "narHash": "sha256-0wQ1CKB4ezPzCwdQRmCHs+/gf2x37ay2t43LcPh1DNk=",
+        "owner": "VuiMuich",
+        "repo": "noctalia-plymouth-theme",
+        "rev": "c449d9fc9db4278ba19649e97fd042cb08b456d5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "VuiMuich",
+        "repo": "noctalia-plymouth-theme",
+        "type": "github"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -474,6 +494,7 @@
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-greeter": "noctalia-greeter",
         "noctalia-official-plugins": "noctalia-official-plugins",
+        "noctalia-plymouth": "noctalia-plymouth",
         "rust-overlay": "rust-overlay",
         "treefmt-nix": "treefmt-nix",
         "umbriel": "umbriel"
