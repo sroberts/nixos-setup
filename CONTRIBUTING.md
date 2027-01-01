@@ -4,14 +4,29 @@ Welcome. This guide is the canonical source for how PRs get reviewed
 and merged in this repository — both for human contributors and for
 AI coding agents.
 
+## Outside contributions
+
+This is one person's config for two specific machines, so it takes a
+narrow set of outside changes:
+
+- **Welcome:** bug reports (use the issue form), and small PRs that fix a
+  bug, a broken build, a stale comment, or the docs.
+- **Ask first:** anything that adds a feature, package, or service. Open an
+  issue before writing it; it may be declined because it doesn't fit these
+  machines, not because it's wrong.
+- **Security problems:** report privately, see `SECURITY.md`.
+
+There is no code of conduct file; be decent and keep it about the code.
+
 ## Workflow
 
 1. Branch from main: `git checkout -b <type>/<short-name>`. Every change
    goes through a branch and a PR — nothing lands directly on `main`.
 2. Make focused commits — one logical change per PR.
-3. Verify locally before opening the PR (see *Checks* below). There is no
-   test suite; the real gate is that the change **builds and works on a
-   real machine**.
+3. Verify locally before opening the PR (see *Checks* below). `nix flake
+   check` runs NixOS VM tests for the `canary`, `outpost`, and
+   `impermanence` modules (`tests/`), but nothing tests the desktop; the
+   real gate is that the change **builds and works on a real machine**.
 4. Update `CHANGELOG.md` with a concise entry describing the change.
 5. Open a PR; the template lists the per-merge checks.
 6. Merge with a merge commit: `gh pr merge --merge`. This repo blocks
