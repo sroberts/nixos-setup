@@ -311,6 +311,10 @@
         _props.hotkey-overlay-title = "Web Apps";
         spawn = "${lib.getExe config.my.scripts.webappMenu}";
       };
+      "Mod+Alt+U" = {
+        _props.hotkey-overlay-title = "USB devices (USBGuard)";
+        spawn = "${lib.getExe config.my.scripts.usbguardMenu}";
+      };
 
       # Window
       "Mod+Q".close-window = [ ];
