@@ -20,7 +20,6 @@
   ############################################################
   users.users.sroberts.extraGroups = [
     "networkmanager"
-    "docker"
     "video"
     # evdev access for voxtype's Right Ctrl push-to-talk listener
     # (services.voxtype in home.nix). Note what it grants: any process
