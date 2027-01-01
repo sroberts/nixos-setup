@@ -310,12 +310,13 @@ in
   #     the text lands on the clipboard instead, with a notification.
   #     dotool/ydotool are deliberately left out of driver_order: they need
   #     /dev/uinput access (input group or a root daemon) for no gain here.
-  #   - The key is read by voxtype's built-in evdev listener, not a niri
-  #     bind. niri binds fire on key PRESS only (no release event, so no
-  #     hold-to-talk), and niri can't bind a bare modifier key. evdev needs the
-  #     `input` group (users.users.sroberts in profiles/desktop.nix). That
-  #     means any process of ours could read raw keyboard events — the same
-  #     trade-off OpenWhispr's listener already made.
+  #   - The key is read by `voxtype-hotkey.service` (modules/voxtype-hotkey.nix),
+  #     a tightly sandboxed system service with read-only `char-input` access
+  #     that discards every other keystroke and relays ONLY Right Ctrl
+  #     start/stop events over `/run/voxtype-hotkey/events.sock` to
+  #     `voxtype-hotkey-bridge.service` below (which calls `voxtype record
+  #     start` / `stop`). `sroberts` no longer belongs to the `input` group, so
+  #     ordinary user processes and AI agents cannot read raw keyboard events.
   #   - Right Ctrl is still an ordinary modifier, so Right-Ctrl+<key> shortcuts
   #     also start a recording. Released quickly with no speech, it produces
   #     no text; on_no_speech is off so those taps don't post a notification.
@@ -327,7 +328,9 @@ in
       # $XDG_RUNTIME_DIR/voxtype (`voxtype status`, `voxtype record …`).
       state_file = "auto";
       hotkey = {
-        enabled = true;
+        # Disabled in-process: driven externally via `voxtype-hotkey-bridge`
+        # so `sroberts` does not need raw `/dev/input/*` (`input` group) access.
+        enabled = false;
         # evdev key name (linux/input-event-codes.h KEY_RIGHTCTRL).
         key = "RIGHTCTRL";
         mode = "push_to_talk";
@@ -370,9 +373,10 @@ in
           timeout_ms = 10000;
         };
         notification = {
-          # "Recording Started" when listening begins, the transcript when
-          # it's done; the Noctalia plugin's overlay shows a live level meter.
-          on_recording_start = true;
+          # Noctalia's built-in center-top "Microphone Active" privacy toast
+          # (plus the gabedunn/voxtype overlay) already indicates recording
+          # start, so voxtype's own start notification would duplicate it.
+          on_recording_start = false;
           on_recording_stop = false;
           on_transcription = true;
           on_no_speech = false;
@@ -386,6 +390,66 @@ in
       };
     };
   };
+
+  # User-session bridge from the sandboxed `voxtype-hotkey.service` socket
+  # (`/run/voxtype-hotkey/events.sock`) to `voxtype record start` / `stop`.
+  systemd.user.services.voxtype-hotkey-bridge =
+    let
+      voxtypeHotkeyBridge =
+        pkgs.writers.writePython3Bin "voxtype-hotkey-bridge"
+          {
+            flakeIgnore = [ "E501" ];
+          }
+          ''
+            import socket
+            import subprocess
+            import time
+
+            SOCK_PATH = "/run/voxtype-hotkey/events.sock"
+            VOXTYPE = "${config.services.voxtype.package}/bin/voxtype"
+
+
+            def main() -> None:
+                while True:
+                    sock = None
+                    try:
+                        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                        sock.connect(SOCK_PATH)
+                        with sock.makefile("r", encoding="utf-8") as stream:
+                            for line in stream:
+                                cmd = line.strip()
+                                if cmd in ("start", "stop"):
+                                    subprocess.run([VOXTYPE, "record", cmd], check=False)
+                    except OSError:
+                        time.sleep(1.0)
+                    finally:
+                        if sock is not None:
+                            try:
+                                sock.close()
+                            except OSError:
+                                pass
+
+
+            if __name__ == "__main__":
+                main()
+          '';
+    in
+    {
+      Unit = {
+        Description = "Bridge voxtype-hotkey Right Ctrl events to voxtype daemon";
+        After = [
+          "graphical-session.target"
+          "voxtype.service"
+        ];
+        PartOf = [ "graphical-session.target" ];
+      };
+      Service = {
+        ExecStart = lib.getExe voxtypeHotkeyBridge;
+        Restart = "always";
+        RestartSec = 2;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
 
   # tally's background agent, declared here instead of via `tally
   # install-agent` (which writes the same unit imperatively into
