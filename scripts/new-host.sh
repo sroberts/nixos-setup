@@ -17,13 +17,32 @@
 # See hosts/README.md.
 #
 # Usage:
-#   scripts/new-host.sh [--profile desktop|server] [hostname] [path-to-hardware-configuration.nix]
+#   nix run .#new-host -- [--profile desktop|server] [hostname] [path-to-hardware-configuration.nix]
+#   (or directly: scripts/new-host.sh ...)
 #
 #   --profile  role profile under profiles/ (default: desktop)
 #   hostname   defaults to the current `hostname`
 #   hw path    defaults to /etc/nixos/hardware-configuration.nix
 
 set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: nix run .#new-host -- [--profile desktop|server] [hostname] [path-to-hardware-configuration.nix]
+
+Scaffold a hosts/<hostname>/ directory for a fresh NixOS machine:
+  --profile desktop|server  Role profile under profiles/ (default: desktop)
+  hostname                  Target hostname (default: current hostname)
+  hw path                   Path to hardware-configuration.nix (default: /etc/nixos/hardware-configuration.nix)
+EOF
+}
+
+case "${1:-}" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+esac
 
 profile="desktop"
 if [ "${1:-}" = "--profile" ]; then

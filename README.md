@@ -23,7 +23,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |
 | `modules/umbriel-validate.nix` | Home Manager shared module that runs `umbriel config validate -c` at build time whenever `programs.umbriel` is enabled. |
 | `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, hardware/host-specific settings & swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
-| `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine. |
+| `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine (`nix run .#new-host`). |
 | `flake.lock` | Pins every input to a specific commit. Generated on first build, then committed. |
 | `INSTALL.md` | Single canonical install runbook (partition → encrypt → install → verify) plus rationale, gotchas, and migration notes. |
 | `secure-boot.md` | lanzaboote post-install runbook (Framework-specific BIOS bits flagged inline; the `sbctl` flow itself is hardware-agnostic). |
@@ -44,7 +44,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
   mostly picking a different `nixos-hardware` module and revisiting
   the disk/swap/hibernate choices.
 - **Fresh install of the Raspberry Pi 4 Outpost server (`sjr-outpost`)** → `hosts/sjr-outpost/README.md`.
-- **Adding a new host** → run `scripts/new-host.sh [--profile desktop|server]` on the target machine; see `hosts/README.md`. No edits to `flake.nix` needed — hosts and their target architectures are auto-discovered.
+- **Adding a new host** → run `nix run .#new-host -- [--profile desktop|server] <name>` on the target machine; see `hosts/README.md`. No edits to `flake.nix` needed — hosts and their target architectures are auto-discovered.
 - **Already running, want to make a change** → edit a `.nix` file, then `sudo nixos-rebuild switch --flake .#<host>` (use the directory name under `hosts/`).
 - **Enabling Secure Boot** → `secure-boot.md`. Do this only after the encrypted system boots reliably.
 - **Restoring a file, or recovering after disk loss** → `backup.md`.
