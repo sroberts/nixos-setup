@@ -972,6 +972,7 @@ in
         {
           match.title = "^(Picture-in-Picture|Picture in picture)$";
           default_floating = true;
+          default_pinned = true;
           default_maximize = false;
           default_position = {
             x = 20;
