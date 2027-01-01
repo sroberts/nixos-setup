@@ -120,6 +120,12 @@ in
       description = "Additional environment variables passed to `outpost.service`.";
     };
 
+    extraReadWritePaths = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Additional writable paths granted inside the systemd sandbox for supervised apps.";
+    };
+
     backup = {
       enable = lib.mkEnableOption "scheduled daily `outpost backup` systemd timer";
 
@@ -131,99 +137,119 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Put `outpost` on PATH so CLI/TUI commands match the exact binary the
-    # daemon runs (required by `outpost daemon restart`).
-    environment.systemPackages = [ cfg.package ];
+  config =
+    let
+      # Shared systemd sandboxing (#218, mirroring modules/canary.nix).
+      # Confines Outpost and any supervised app release to `cfg.home` (plus
+      # private /tmp and any explicit `extraReadWritePaths`). `ProtectHome` is
+      # deliberately NOT enabled because `cfg.home` defaults under `/home` and
+      # `outpost add` invokes `gh`, which reads `~/.config/gh/`.
+      sandboxConfig = {
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ReadWritePaths = [ cfg.home ] ++ cfg.extraReadWritePaths;
+        PrivateTmp = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+      };
+    in
+    lib.mkIf cfg.enable {
+      # Put `outpost` on PATH so CLI/TUI commands match the exact binary the
+      # daemon runs (required by `outpost daemon restart`).
+      environment.systemPackages = [ cfg.package ];
 
-    # Ensure the Outpost home directory exists with owner-only permissions
-    # before the daemon starts (`outpost.sock`, `auth.db`, `secrets.db`,
-    # `config.toml` all live here).
-    systemd.tmpfiles.rules = [
-      "d ${cfg.home} 0700 ${cfg.user} ${cfg.group} -"
-    ];
-
-    # Matches upstream's `internal/autostart/systemd.go` contract:
-    #   - Unit name is `outpost.service` (system scope, starts at boot).
-    #   - `ExecStart` passes `--home <dir>` directly (NOT via a wrapper script)
-    #     so `outpost daemon restart` can parse `/etc/systemd/system/outpost.service`
-    #     and drive restarts cleanly.
-    #   - `KillMode=mixed` + `TimeoutStopSec=60` sends SIGTERM to the daemon
-    #     alone so it can stop supervised services cleanly before systemd
-    #     escalates to SIGKILL.
-    systemd.services.outpost = {
-      description = "Outpost service supervisor";
-      documentation = [ "https://github.com/sroberts/outpost" ];
-      after = [
-        "network-online.target"
-        "tailscaled.service"
-      ];
-      wants = [ "network-online.target" ];
-      wantedBy = [ "multi-user.target" ];
-
-      # Disable systemd's restart rate limit so `Restart=always` never gives up.
-      unitConfig.StartLimitIntervalSec = 0;
-
-      # Tools the daemon may shell out to (`gh` for private GitHub releases in
-      # `outpost add` / portal Add App, `tar`/`gzip` for archive extraction).
-      path = with pkgs; [
-        coreutils
-        gh
-        git
-        gnutar
-        gzip
+      # Ensure the Outpost home directory exists with owner-only permissions
+      # before the daemon starts (`outpost.sock`, `auth.db`, `secrets.db`,
+      # `config.toml` all live here).
+      systemd.tmpfiles.rules = [
+        "d ${cfg.home} 0700 ${cfg.user} ${cfg.group} -"
       ];
 
-      inherit (cfg) environment;
+      # Matches upstream's `internal/autostart/systemd.go` contract:
+      #   - Unit name is `outpost.service` (system scope, starts at boot).
+      #   - `ExecStart` passes `--home <dir>` directly (NOT via a wrapper script)
+      #     so `outpost daemon restart` can parse `/etc/systemd/system/outpost.service`
+      #     and drive restarts cleanly.
+      #   - `KillMode=mixed` + `TimeoutStopSec=60` sends SIGTERM to the daemon
+      #     alone so it can stop supervised services cleanly before systemd
+      #     escalates to SIGKILL.
+      systemd.services.outpost = {
+        description = "Outpost service supervisor";
+        documentation = [ "https://github.com/sroberts/outpost" ];
+        after = [
+          "network-online.target"
+          "tailscaled.service"
+        ];
+        wants = [ "network-online.target" ];
+        wantedBy = [ "multi-user.target" ];
 
-      serviceConfig = {
-        Type = "simple";
-        User = cfg.user;
-        Group = cfg.group;
-        WorkingDirectory = cfg.home;
-        ExecStart = lib.concatStringsSep " " (
-          [
-            "${lib.getExe cfg.package}"
-            "--home"
-            cfg.home
-            "serve"
-          ]
-          ++ cfg.extraArgs
-        );
-        Restart = "always";
-        RestartSec = 5;
-        KillMode = "mixed";
-        KillSignal = "SIGTERM";
-        TimeoutStopSec = 60;
-        StandardOutput = "journal";
-        StandardError = "journal";
-        SyslogIdentifier = "outpost";
+        # Disable systemd's restart rate limit so `Restart=always` never gives up.
+        unitConfig.StartLimitIntervalSec = 0;
+
+        # Tools the daemon may shell out to (`gh` for private GitHub releases in
+        # `outpost add` / portal Add App, `tar`/`gzip` for archive extraction).
+        path = with pkgs; [
+          coreutils
+          gh
+          git
+          gnutar
+          gzip
+        ];
+
+        inherit (cfg) environment;
+
+        serviceConfig = sandboxConfig // {
+          Type = "simple";
+          User = cfg.user;
+          Group = cfg.group;
+          WorkingDirectory = cfg.home;
+          ExecStart = lib.concatStringsSep " " (
+            [
+              "${lib.getExe cfg.package}"
+              "--home"
+              cfg.home
+              "serve"
+            ]
+            ++ cfg.extraArgs
+          );
+          Restart = "always";
+          RestartSec = 5;
+          KillMode = "mixed";
+          KillSignal = "SIGTERM";
+          TimeoutStopSec = 60;
+          StandardOutput = "journal";
+          StandardError = "journal";
+          SyslogIdentifier = "outpost";
+        };
+      };
+
+      # Optional scheduled backup timer (`outpost backup` archives each service's
+      # storage directory into `<home>/backups/<service>/<timestamp>.tar.gz`).
+      systemd.services.outpost-backup = lib.mkIf cfg.backup.enable {
+        description = "Outpost scheduled service backups";
+        after = [ "outpost.service" ];
+        requires = [ "outpost.service" ];
+        serviceConfig = sandboxConfig // {
+          Type = "oneshot";
+          User = cfg.user;
+          Group = cfg.group;
+          WorkingDirectory = cfg.home;
+          ExecStart = "${lib.getExe cfg.package} --home ${cfg.home} backup";
+          SyslogIdentifier = "outpost-backup";
+        };
+      };
+
+      systemd.timers.outpost-backup = lib.mkIf cfg.backup.enable {
+        description = "Run Outpost service backups on a schedule";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = cfg.backup.dates;
+          Persistent = true;
+        };
       };
     };
-
-    # Optional scheduled backup timer (`outpost backup` archives each service's
-    # storage directory into `<home>/backups/<service>/<timestamp>.tar.gz`).
-    systemd.services.outpost-backup = lib.mkIf cfg.backup.enable {
-      description = "Outpost scheduled service backups";
-      after = [ "outpost.service" ];
-      requires = [ "outpost.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        User = cfg.user;
-        Group = cfg.group;
-        WorkingDirectory = cfg.home;
-        ExecStart = "${lib.getExe cfg.package} --home ${cfg.home} backup";
-        SyslogIdentifier = "outpost-backup";
-      };
-    };
-
-    systemd.timers.outpost-backup = lib.mkIf cfg.backup.enable {
-      description = "Run Outpost service backups on a schedule";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = cfg.backup.dates;
-        Persistent = true;
-      };
-    };
-  };
 }
