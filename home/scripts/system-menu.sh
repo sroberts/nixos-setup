@@ -34,6 +34,7 @@ choice=$(
     "Wallpaper depth" "Manage foreground depth masks for desktop widgets" \
     "Power profile" "Currently: $profile" \
     "USB devices" "Approve, block, or copy USBGuard rules (Mod+Alt+U)" \
+    "Screen OCR" "Copy text from a screen region offline (Mod+Alt+Shift+S)" \
     "Night light" "Override colour temperature or toggle schedule" \
     "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
     "Run backup now" "restic to the USB drive (asks for admin auth)" \
@@ -86,6 +87,9 @@ case "$choice" in
     ;;
   "USB devices")
     exec usbguard-menu
+    ;;
+  "Screen OCR")
+    exec screen-ocr
     ;;
   "Night light")
     # Manual temperature overrides (Noctalia v5.7+ nightlight-temperature-set

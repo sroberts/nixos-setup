@@ -98,6 +98,7 @@ let
       config.my.scripts.screensaver
       quickAsk
       usbguardMenu
+      screenOcr
       pkgs.systemd
       pkgs.util-linux # mountpoint
     ];
@@ -237,6 +238,24 @@ let
     ];
     text = builtins.readFile ./scripts/usbguard-menu.sh;
   };
+
+  # Offline Wayland screen OCR (#284): drag a region with slurp, capture with
+  # grim, run English-only tesseract (~15 MiB vs ~1 GiB for all 129 languages),
+  # copy to clipboard, and toast a preview via Noctalia v5.
+  screenOcr = pkgs.writeShellApplication {
+    name = "screen-ocr";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      pkgs.grim
+      pkgs.slurp
+      (pkgs.tesseract.override { enableLanguages = [ "eng" ]; })
+      pkgs.wl-clipboard
+      pkgs.gawk
+      pkgs.gnused
+      pkgs.coreutils
+    ];
+    text = builtins.readFile ./scripts/screen-ocr.sh;
+  };
 in
 {
   my.scripts = {
@@ -258,6 +277,7 @@ in
       localsendShare
       usbguardNotify
       usbguardMenu
+      screenOcr
       ;
   };
 

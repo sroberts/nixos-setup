@@ -539,6 +539,11 @@ let
       };
     }
     {
+      title = "Screen OCR (copy text)";
+      category = "Capture";
+      binds."Mod+Alt+Shift+S" = noRepeat "spawn ${lib.getExe config.my.scripts.screenOcr}";
+    }
+    {
       title = "Screenshot fullscreen";
       category = "Capture";
       binds."Ctrl+Print" = noRepeat "spawn noctalia msg screenshot-fullscreen";
