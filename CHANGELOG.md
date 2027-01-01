@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **Proactive OOM protection (`#287`)** (`profiles/desktop/boot-power.nix`): enabled `services.earlyoom` (with desktop notifications, hibernation-swap-aware thresholds that fire as soon as zram overflows into disk swap, and `--avoid`/`--prefer` rules protecting Umbriel/niri/Noctalia/PipeWire/Ghostty).
 - **Pinned Picture-in-Picture window rules (`#286`)** (`home/umbriel.nix`, `home/niri.nix`): set `default_pinned = true` on Umbriel's bottom-right floating Picture-in-Picture rule so PiP windows follow across workspaces (with a matching bottom-right floating PiP rule in `home/niri.nix`), keeping native `Mod+F` maximize bindings untouched.
 - **Offline Wayland screen OCR (`#284`)** (`home/scripts.nix`, `home/scripts/screen-ocr.sh`, `home/scripts/system-menu.sh`, `home/packages.nix`, `home/umbriel.nix`, `home/niri.nix`, `home/ai.nix`): added `screen-ocr` (`slurp` + `grim` + English-only `tesseract` → `wl-copy` + Noctalia preview toast), wired into `Mod+Alt+Shift+S` on both Umbriel and niri and `system-menu → Screen OCR`.
 - **Native Wayland & PipeWire screen sharing for Zoom (`#285`)** (`home/activation.nix`): added an idempotent `home.activation.zoomWayland` hook that sets `xwayland=false` and `enableWaylandShare=true` under `[General]` in `~/.config/zoomus.conf` without clobbering Zoom's runtime settings.
