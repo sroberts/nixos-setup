@@ -1,9 +1,18 @@
 # Containers (Docker) and local LLM serving (Ollama declarative model roles).
 {
+  # Rootless Docker — avoids adding `sroberts` to the root-equivalent `docker`
+  # group (where any user process can bind-mount `/` and escalate to root) and
+  # keeps container networking inside a user namespace (no host iptables chains
+  # competing with nftables). `setSocketVariable` exports
+  # `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock` so `docker`,
+  # `docker compose`, and `lazydocker` work unmodified.
   virtualisation.docker = {
-    enable = true;
-    enableOnBoot = true;
-    autoPrune.enable = true;
+    enable = false;
+    rootless = {
+      enable = true;
+      setSocketVariable = true;
+      autoPrune.enable = true;
+    };
   };
 
   services.ollama = {
