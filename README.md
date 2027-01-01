@@ -7,6 +7,16 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 - **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`) — Headless Raspberry Pi 4 server running [Outpost](https://github.com/sroberts/outpost) (`modules/outpost.nix`) for self-hosted services behind Tailscale + Outpost's login gateway. See `hosts/sjr-outpost/README.md`.
 
+## Screenshots
+
+![Umbriel scrolling workspace with translucent Ghostty, Neovim, and btop](assets/screenshots/workspace.webp)
+*Tiled Ghostty (`0.92` opacity) with Umbriel blur, 10 px rounded corners, and Material You theming (`nvim` + `btop`): [home/umbriel.nix](home/umbriel.nix), [home/noctalia.nix](home/noctalia.nix), [home/shell.nix](home/shell.nix)*
+
+| | |
+|---|---|
+| ![Clean desktop with full-width Noctalia frosted bar](assets/screenshots/desktop.webp)<br>*Clean desktop with full-width frosted Noctalia v5 bar and wallpaper-driven palette: [home/noctalia.nix](home/noctalia.nix), [assets/wallpapers/](assets/wallpapers/)* | ![Noctalia dmenu system-menu hub](assets/screenshots/system-menu.webp)<br>*`system-menu` (`Mod+Alt+Space`) Noctalia `dmenu` hub for Quick Ask, screensaver, displays, notes, and power profiles: [home/scripts/system-menu.sh](home/scripts/system-menu.sh), [home/noctalia.nix](home/noctalia.nix)* |
+| ![Noctalia blurred lock screen with fingerprint prompt](assets/screenshots/lockscreen.webp)<br>*Noctalia session lock screen with blurred wallpaper, fingerprint prompt, and weather (synced to `noctalia-greeter`): [home/noctalia.nix](home/noctalia.nix), [profiles/desktop/greeter.nix](profiles/desktop/greeter.nix)* | ![Omarchy-style screensaver with terminaltexteffects spy-movie quotes](assets/screenshots/screensaver.webp)<br>*Fullscreen mirrored `tte` spy-movie quote screensaver with CRT scanlines under Umbriel: [home/screensaver.nix](home/screensaver.nix), [home/screensaver-quotes.nix](home/screensaver-quotes.nix)* |
+
 ## Files
 
 | File | What it is |
