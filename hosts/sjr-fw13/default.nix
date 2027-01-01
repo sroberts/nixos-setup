@@ -138,4 +138,9 @@
   environment.systemPackages = [
     pkgs.framework-tool-tui
   ];
+
+  # Cross-architecture QEMU user-mode emulation so sjr-fw13 can build and
+  # push-deploy aarch64-linux fleet hosts (sjr-outpost) locally without
+  # wearing the Pi 4's SD card (#180).
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 }

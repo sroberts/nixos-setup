@@ -112,19 +112,47 @@ outpost add sroberts/yarr
 outpost add sroberts/sous
 ```
 
-## Updating
+## Updating & push-deploying from `sjr-fw13`
 
 * **Apps managed by Outpost** (`~/.outpost/bin/`): update via `outpost update --all`
   or from the Outpost portal's `/updates` page.
 * **Outpost itself & NixOS**: Outpost's binary is pinned in
   [modules/outpost.nix](../../modules/outpost.nix) (`outpost update --self`
-  intentionally refuses to overwrite `/nix/store`). Bump the version + hashes in
-  `modules/outpost.nix`, then apply from the Pi (`nh os switch`) or remotely
-  from `sjr-fw13`:
+  intentionally refuses to overwrite `/nix/store`).
+* **Recommended — push-deploy from `sjr-fw13` (`#180`):** `sjr-fw13` enables
+  `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` and `sjr-outpost` trusts
+  `@wheel` in `nix.settings.trusted-users`, so builds run on the laptop instead
+  of wearing the Pi's SD card.
+
+  With **`deploy-rs`** (automatic `magicRollback` if SSH/Tailscale drops after
+  activation):
   ```bash
-  nixos-rebuild switch --flake .#sjr-outpost \
-    --target-host sroberts@sjr-outpost --use-remote-sudo
+  # Over Tailscale MagicDNS (or pass `--hostname sjr-outpost.local` on LAN)
+  deploy .#sjr-outpost
   ```
+
+  Or with **`nh`** (shows `nom` progress + `nvd` package diff before switching):
+  ```bash
+  nh os switch -H sjr-outpost --target-host sroberts@sjr-outpost
+  ```
+
+  *(First-time note: `sjr-outpost` must already have `trusted-users = [ "root" "@wheel" ]`
+  activated once locally via `nh os switch` on the Pi before accepting unsigned
+  locally-built closures pushed from `sjr-fw13`.)*
+
+### Optional personal binary cache (`follows = "nixpkgs"`)
+
+Because `flake.nix` keeps `inputs.nixpkgs.follows = "nixpkgs"` on `niri`,
+`umbriel`, and `luciole` for glibc/mesa lockstep, those packages build from
+source whenever `nixpkgs` moves. If you later want to share those builds across
+machines/rebuilds without dropping `follows`, two clean options fit this fleet:
+
+- **Self-hosted [Attic](https://github.com/zhaofengli/attic)** running on
+  `sjr-outpost` (or a small VPS) over Tailscale (`extra-substituters` in
+  `profiles/base.nix`, pushed from `sjr-fw13` via `attic push`). Zero external
+  account limits; watch SD-card space on the Pi (best paired with a USB SSD).
+- **Personal [Cachix](https://www.cachix.org/) cache** pushed from `sjr-fw13`
+  (or CI) via `cachix push`, keeping the Pi disk untouched.
 
 ## Optional hardening
 

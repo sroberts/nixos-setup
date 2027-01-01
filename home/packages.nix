@@ -153,13 +153,15 @@
     # Runs via systemd.user.services.tally in home/ai.nix.
     tally
 
-    # Update tooling (see os-update / os-diff in the let block; nh itself is
-    # programs.nh in profiles/base.nix). On PATH as well as in the scripts'
-    # runtimeInputs so they work by hand too:
+    # Update & fleet deploy tooling (see os-update / os-diff in home/scripts.nix;
+    # nh itself is programs.nh in profiles/base.nix). On PATH so they work by
+    # hand too:
     #   nom build .#…          readable build progress (nix-output-monitor)
     #   nvd diff OLD NEW       package-level diff of two system closures
+    #   deploy .#sjr-outpost   push-deploy aarch64 fleet hosts with magicRollback
     nix-output-monitor
     nvd
+    deploy-rs
     config.my.scripts.osUpdate
     config.my.scripts.osDiff
   ];

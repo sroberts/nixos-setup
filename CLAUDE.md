@@ -92,6 +92,10 @@ os-diff
 # with nom progress and a package diff before it elevates
 nh os switch
 
+# Push-deploy sjr-outpost from sjr-fw13 (built via aarch64 binfmt, with
+# automatic magicRollback if SSH drops; or `nh os switch -H sjr-outpost --target-host sroberts@sjr-outpost`)
+deploy .#sjr-outpost
+
 # Bump nixpkgs / niri / noctalia / claude-code-nix by hand
 nix flake update
 # Or one input at a time (Nix 2.19+ positional arg; `--update-input` is deprecated)

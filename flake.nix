@@ -161,6 +161,14 @@
       flake = false;
     };
 
+    # deploy-rs — push-deploy remote fleet hosts (e.g. sjr-outpost from
+    # sjr-fw13 via aarch64 binfmt) with automatic magicRollback if SSH drops
+    # after activation (#180).
+    deploy-rs = {
+      url = "github:serokell/deploy-rs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
@@ -181,6 +189,7 @@
       nixpkgs,
       home-manager,
       treefmt-nix,
+      deploy-rs,
       ...
     }@inputs:
     let
@@ -262,6 +271,22 @@
       );
 
       nixosConfigurations = lib.genAttrs hostNames mkHost;
+
+      # Remote push-deploy targets (`deploy .#sjr-outpost` from sjr-fw13; #180).
+      # Built locally on sjr-fw13 (via boot.binfmt.emulatedSystems = ["aarch64-linux"])
+      # and pushed over Tailscale/LAN SSH with automatic magicRollback if SSH
+      # stops responding after activation.
+      deploy = {
+        autoRollback = true;
+        magicRollback = true;
+        nodes.sjr-outpost = {
+          hostname = "sjr-outpost";
+          sshUser = "sroberts";
+          user = "root";
+          remoteBuild = false;
+          profiles.system.path = deploy-rs.lib.aarch64-linux.activate.nixos self.nixosConfigurations.sjr-outpost;
+        };
+      };
 
       # `nix fmt` formats the entire repo via treefmt-nix (nixfmt + statix +
       # deadnix); bare `nix fmt` now works with no file arguments.
