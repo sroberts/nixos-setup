@@ -267,6 +267,33 @@
       # deadnix); bare `nix fmt` now works with no file arguments.
       formatter = lib.genAttrs systems (system: treefmtEval.${system}.config.build.wrapper);
 
+      # Flake apps (`nix run .#new-host -- [--profile desktop|server] <host>`).
+      # Wrapping scripts/new-host.sh in writeShellApplication pins its runtime
+      # tools and enforces shellcheck at build time (#226).
+      apps = lib.genAttrs systems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          newHost = pkgs.writeShellApplication {
+            name = "new-host";
+            runtimeInputs = with pkgs; [
+              coreutils
+              git
+              hostname
+              util-linux
+            ];
+            text = builtins.readFile ./scripts/new-host.sh;
+          };
+        in
+        {
+          new-host = {
+            type = "app";
+            program = "${newHost}/bin/new-host";
+            meta.description = "Scaffold a hosts/<hostname>/ directory for a fresh NixOS machine";
+          };
+        }
+      );
+
       # Flake checks run by `nix flake check` and CI: formatting + static
       # analysis (nixfmt, statix, deadnix) on every system, plus NixOS VM
       # integration tests for the canary and Outpost modules (#221). Umbriel

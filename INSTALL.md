@@ -180,7 +180,7 @@ see it — `scripts/new-host.sh` copies it in and `git add`s it for you, and
 also auto-detects the hibernation swap LUKS UUID:
 
 ```bash
-scripts/new-host.sh sjr-fw13
+nix run .#new-host -- sjr-fw13
 ```
 
 If `hosts/sjr-fw13/` already exists in the repo (it's the committed host)
@@ -410,7 +410,7 @@ it with `git revert` so the repo and running generation stay in sync.
 | `home.nix` | Yes | Desktop user config (home-manager) — no secrets |
 | `hosts/<name>/default.nix` | Yes | Per-host: role profile, hostname, `nixos-hardware` module, swap/resume or services |
 | `hosts/<name>/hardware-configuration.nix` | Yes | Per-host disk UUIDs + filesystems (UUIDs are identifiers, not secrets) |
-| `scripts/new-host.sh` | Yes | Scaffolds a new host on a fresh machine |
+| `scripts/new-host.sh` | Yes | Scaffolds a new host on a fresh machine (also exposed as `nix run .#new-host`) |
 | `flake.lock` | Yes (after first install) | Pins inputs for reproducibility |
 | `secure-boot.md` | Yes | Post-install lanzaboote runbook |
 | `INSTALL.md` | Yes | This file |

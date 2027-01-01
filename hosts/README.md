@@ -71,8 +71,8 @@ For a new x86_64 desktop/laptop or generic server:
    desktop hosts, and git-adds both):
    ```bash
    cd ~/nixos-setup
-   scripts/new-host.sh                              # desktop profile, current hostname
-   scripts/new-host.sh --profile server my-server   # headless server profile
+   nix run .#new-host                                   # desktop profile, current hostname
+   nix run .#new-host -- --profile server my-server     # headless server profile
    ```
 4. **Review `hosts/<hostname>/default.nix`:**
    - Set the right [`nixos-hardware`](https://github.com/NixOS/nixos-hardware)
