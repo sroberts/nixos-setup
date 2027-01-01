@@ -146,4 +146,70 @@
   # push-deploy aarch64-linux fleet hosts (sjr-outpost) locally without
   # wearing the Pi 4's SD card (#180).
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
+  ############################################################
+  # USBGuard — explicit USB device allowlist (#231)
+  ############################################################
+  # Default-block unknown USB devices (including rogue HID / BadUSB) while
+  # allowing sjr-fw13's internal root hubs, built-in hardware, and expansion
+  # cards. The internal keyboard (PS/2) and touchpad (I2C) are non-USB, so
+  # this policy cannot lock out local typing.
+  #
+  # Hardware serial numbers are omitted because this repo is public; rules
+  # match vendor:product + exact USB interface class/subclass/protocol.
+  #
+  # To authorize a newly attached dock, backup drive, or peripheral for the
+  # current session:
+  #   usbguard list-devices
+  #   usbguard allow-device <id>
+  # To persist a trusted device declaratively, add its rule below (omitting
+  # serial/hash/parent-hash) and rebuild.
+  services.usbguard = {
+    enable = true;
+    dbus.enable = true;
+    IPCAllowedUsers = [
+      "root"
+      "sroberts"
+    ];
+    implicitPolicyTarget = "block";
+    presentDevicePolicy = "apply-policy";
+    insertedDevicePolicy = "apply-policy";
+    rules = ''
+      # Linux xHCI USB 2.0 / 3.0 root hubs
+      allow id 1d6b:0002 with-interface 09:00:00
+      allow id 1d6b:0003 with-interface 09:00:00
+
+      # Built-in Framework 13 AMD hardware
+      allow id 27c6:609c name "Goodix Fingerprint USB Device" with-interface ff:00:00
+      allow id 32ac:001c name "Laptop Webcam Module (2nd Gen)" with-interface { 0e:01:01 0e:02:01 0e:02:01 0e:02:01 0e:02:01 0e:02:01 0e:02:01 0e:02:01 0e:02:01 fe:01:01 } with-connect-type "hardwired"
+      allow id 0e8d:0717 name "Wireless_Device" with-interface { e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 e0:01:01 } with-connect-type "hardwired"
+
+      # Framework expansion cards
+      allow id 32ac:0002 name "HDMI Expansion Card" with-interface { 11:00:00 03:00:00 }
+
+      # Anker A83B6 Charging Docking Station (hubs, Ethernet, dock controllers)
+      allow id 2109:0822 with-interface 09:00:00
+      allow id 2109:2822 with-interface { 09:00:01 09:00:02 }
+      allow id 05e3:0610 name "USB2.0 Hub" with-interface { 09:00:01 09:00:02 }
+      allow id 05e3:0608 name "USB2.0 Hub" with-interface 09:00:00
+      allow id 291a:83b6 with-interface 11:00:00
+      allow id 291a:03b6 name "Anker A83B6 Charging Docking Station HID" with-interface 03:00:00
+      allow id 0bda:8153 name "USB 10/100/1000 LAN" with-interface { ff:ff:00 02:06:00 0a:00:00 0a:00:00 }
+
+      # Trusted desk peripherals
+      allow id 056d:c077 name "Ducky OK-M 2.4G" with-interface { 03:01:01 03:01:01 }
+      allow id 046d:c08b name "G502 HERO Gaming Mouse" with-interface { 03:01:02 03:00:00 }
+      allow id 04e8:4001 name "PSSD T7" with-interface { 08:06:50 08:06:62 }
+      allow id 03e7:f63c name "Luxonis Bootloader" with-interface ff:00:00
+      allow id 03e7:f63d name "Opal C1" with-interface { ff:00:00 0e:01:00 0e:02:00 01:01:20 01:02:20 01:02:20 }
+      allow id 1050:0407 name "Yubikey 4 OTP+U2F+CCID" with-interface { 03:01:01 03:00:00 0b:00:00 }
+
+      # Apple iPhone / iPad (usbmuxd / Luciole AFC file transfers).
+      # Explicitly block boot HID keyboard/mouse on Apple's VID first so a
+      # spoofed BadUSB device cannot match the iOS rules below.
+      block id 05ac:* with-interface one-of { 03:01:01 03:01:02 }
+      allow id 05ac:12a8 with-interface all-of { 06:01:01 ff:fe:02 }
+      allow id 05ac:12ab with-interface all-of { 06:01:01 ff:fe:02 }
+    '';
+  };
 }
