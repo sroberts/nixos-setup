@@ -4,11 +4,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: "Optional git ref to check out (defaults to caller ref)"
+        required: false
+        type: string
+        default: ""
 
 # Cancel in-progress runs on new pushes to the same ref — saves CI minutes
 # during rebase/force-push cycles.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -17,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
 
       - name: Install Nix
         uses: cachix/install-nix-action@v30

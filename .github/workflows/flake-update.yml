@@ -1,0 +1,96 @@
+name: flake update
+
+on:
+  # Weekly on Monday at 07:00 UTC (~02:00/03:00 ET). Opens/updates a PR with
+  # bumped flake.lock inputs and verifies it via reusable `check.yml` (#212).
+  schedule:
+    - cron: "0 7 * * 1"
+  # Manual trigger for ad-hoc bumps.
+  workflow_dispatch:
+
+# create-pull-request needs to push the update branch and open/update a PR.
+permissions:
+  contents: write
+  pull-requests: write
+
+# Never race two concurrent flake-update runs on the same branch.
+concurrency:
+  group: flake-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update flake.lock & open PR
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v30
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = true
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+
+      - name: nix flake update
+        id: update
+        run: |
+          set -euo pipefail
+          cp flake.lock /tmp/old.lock
+          nix flake update 2>&1
+
+          if git diff --quiet -- flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "All flake inputs are already up to date."
+            exit 0
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          {
+            echo 'inputs<<EOF'
+            jq -r --slurpfile old /tmp/old.lock -f home/scripts/os-update-lock-diff.jq flake.lock
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open or update PR
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          # Optional PAT (FLAKE_UPDATE_TOKEN) also triggers pull_request checks;
+          # with default GITHUB_TOKEN, the `verify` job below runs `check.yml`
+          # directly against the updated branch via workflow_call.
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: ci/flake-update
+          delete-branch: true
+          commit-message: "chore: nix flake update"
+          title: "chore: weekly nix flake update"
+          body: |
+            Weekly automated `nix flake update` (#212).
+
+            ## Inputs updated
+
+            ```text
+            ${{ steps.update.outputs.inputs }}
+            ```
+
+            ## Verification
+            - Automated CI checks run via [`check.yml`](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) (`nix flake check` — formatting, `canary-test` + `outpost-test` VM tests, and host closure evals).
+            - Before merging, switch locally and test on `sjr-fw13`:
+              ```bash
+              git fetch origin && git switch ci/flake-update
+              nh os switch
+              ```
+
+  # Run the exact same `check.yml` gate against `ci/flake-update` directly so
+  # PRs opened with GITHUB_TOKEN still get full formatting, VM test, and host
+  # closure verification (fixing the old GITHUB_TOKEN no-trigger limitation).
+  verify:
+    name: Verify updated flake
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/check.yml
+    with:
+      ref: ci/flake-update
