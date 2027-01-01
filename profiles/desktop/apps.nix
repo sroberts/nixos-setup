@@ -104,6 +104,20 @@ in
       "cnjifjpddelmedmihgijeibhnjfabmlf" # Obsidian Web Clipper
       "ldjkgaaoikpmhmkelcgkgacicjfbofhh" # Instapaper
     ];
+    extraOpts = {
+      # 1Password owns credentials; disable Chromium's built-in manager.
+      PasswordManagerEnabled = false;
+      BlockThirdPartyCookies = true;
+      # Balanced HTTPS-First mode upgrades public sites to HTTPS and warns on
+      # public HTTP while staying usable on captive portals (cafe/hotel/airplane
+      # Wi-Fi) and private/LAN addresses (router, printer, *.local).
+      HttpsOnlyMode = "force_balanced_enabled";
+      # "automatic" upgrades to DoH when supported while still falling back
+      # to OS DNS / Tailscale MagicDNS for *.ts.net and *.local names.
+      DnsOverHttpsMode = "automatic";
+      # 2 = Enhanced Safe Browsing.
+      SafeBrowsingProtectionLevel = 2;
+    };
   };
 
   ############################################################
