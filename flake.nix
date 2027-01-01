@@ -204,6 +204,22 @@
         lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./hosts)
       );
 
+      # Local packages under ./pkgs/*.nix, auto-discovered and exposed both as
+      # `overlays.default` (applied in `mkHost` so hosts and Home Manager read
+      # them as `pkgs.<name>`) and as `packages.<system>.<name>` (`nix build
+      # .#tally`, `nix flake check`, etc.; #239).
+      pkgFiles = lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".nix" name) (
+        builtins.readDir ./pkgs
+      );
+
+      pkgNames = map (lib.removeSuffix ".nix") (builtins.attrNames pkgFiles);
+
+      pkgsOverlay =
+        final: _prev:
+        lib.mapAttrs' (
+          file: _: lib.nameValuePair (lib.removeSuffix ".nix" file) (final.callPackage ./pkgs/${file} { })
+        ) pkgFiles;
+
       # Shared host builder. Every host gets profiles/base.nix and the
       # home-manager module; desktop vs. server specifics (niri, Noctalia,
       # full home.nix vs. lightweight CLI home-server.nix) are imported by the
@@ -214,6 +230,7 @@
         lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
+            { nixpkgs.overlays = [ self.overlays.default ]; }
             ./profiles/base.nix
             ./hosts/${hostname}
 
@@ -231,6 +248,19 @@
         };
     in
     {
+      overlays.default = pkgsOverlay;
+
+      packages = lib.genAttrs systems (
+        system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [ self.overlays.default ];
+          };
+        in
+        lib.genAttrs pkgNames (name: pkgs.${name})
+      );
+
       nixosConfigurations = lib.genAttrs hostNames mkHost;
 
       # `nix fmt` formats the entire repo via treefmt-nix (nixfmt + statix +

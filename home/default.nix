@@ -1,9 +1,8 @@
-# Desktop Home Manager entrypoint — imports external modules, feature modules
-# under home/, and wires locally packaged derivations from pkgs/.
+# Desktop Home Manager entrypoint — imports external modules and feature
+# modules under home/. Local packages from pkgs/ come through
+# `self.overlays.default` on `pkgs.*`.
 {
-  config,
   inputs,
-  pkgs,
   ...
 }:
 {
@@ -42,18 +41,6 @@
   home.stateVersion = "26.05";
   home.sessionVariables.TERMINAL = "ghostty";
   programs.home-manager.enable = true;
-
-  my.packages = {
-    qq = pkgs.callPackage ../pkgs/qq.nix { };
-    tally = pkgs.callPackage ../pkgs/tally.nix { };
-    herdr-core = pkgs.callPackage ../pkgs/herdr-core.nix { };
-    herdr-app = pkgs.callPackage ../pkgs/herdr-app.nix {
-      herdr-core = config.my.packages.herdr-core;
-    };
-    voxtypeParakeetModel = pkgs.callPackage ../pkgs/voxtype-parakeet-model.nix { };
-    impeccable-skill = pkgs.callPackage ../pkgs/impeccable-skill.nix { };
-    unslop-skill = pkgs.callPackage ../pkgs/unslop-skill.nix { };
-  };
 
   # Default browser. Signal's Electron shell rewrites ~/.config/mimeapps.list
   # on first launch when no default is set, hijacking http/https/text/html
