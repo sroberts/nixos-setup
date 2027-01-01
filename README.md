@@ -22,6 +22,8 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
 | `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |
 | `modules/umbriel-validate.nix` | Home Manager shared module that runs `umbriel config validate -c` at build time whenever `programs.umbriel` is enabled. |
+| `modules/impermanence.nix` | Opt-in ephemeral Btrfs root + declarative `/persist` state allowlist (`fleet.impermanence.*`). |
+| `disko/` | Opt-in declarative Btrfs/`disko` disk layouts (`desktop-luks-btrfs.nix`, `server-btrfs.nix`; see `provisioning.md`). |
 | `hosts/<name>/` | Per-machine: `default.nix` (role profile, hostname, `nixos-hardware` model module, hardware/host-specific settings & swap) + committed `hardware-configuration.nix` (disks + `nixpkgs.hostPlatform`). See `hosts/README.md`. |
 | `scripts/new-host.sh` | Scaffolds a new `hosts/<name>/` (`--profile desktop\|server`) on a fresh machine (`nix run .#new-host`). |
 | `flake.lock` | Pins every input to a specific commit. Generated on first build, then committed. |
