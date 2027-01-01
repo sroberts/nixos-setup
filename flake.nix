@@ -169,6 +169,22 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # disko — declarative disk partitioning for fresh hosts and nixos-anywhere
+    # provisioning (opt-in via disko/*.nix; existing ext4 hosts stay untouched
+    # until explicitly migrated; #211).
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # impermanence — declarative bind-mounts for state that survives ephemeral
+    # wipe-on-boot roots (opt-in via modules/impermanence.nix; #211).
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
@@ -333,6 +349,7 @@
           formatting = treefmtEval.${system}.config.build.check self;
           canary-test = import ./tests/canary.nix { inherit pkgs; };
           outpost-test = import ./tests/outpost.nix { inherit pkgs; };
+          impermanence-test = import ./tests/impermanence.nix { inherit pkgs inputs; };
         }
       );
 
