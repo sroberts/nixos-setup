@@ -69,6 +69,8 @@
   ############################################################
   # Nix / nixpkgs
   ############################################################
+  # Flake-only fleet: disable legacy nix-channel state and NIX_PATH entries.
+  nix.channel.enable = false;
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"
@@ -115,8 +117,15 @@
   i18n.defaultLocale = "en_US.UTF-8";
 
   ############################################################
-  # Tailscale + SSH
+  # Tailscale + SSH + modern networking/D-Bus defaults
   ############################################################
+  # Modern Linux firewall & D-Bus backends shared across all hosts.
+  # Rootless Docker (profiles/desktop/ollama.nix) lives in a user namespace and
+  # never injects host iptables chains, and Tailscale natively manages nftables
+  # rules.
+  networking.nftables.enable = true;
+  services.dbus.implementation = "broker";
+
   # networking.hostName is set per-host in hosts/<hostname>/default.nix.
   services.tailscale.enable = true;
   # Allow `sroberts` to run `tailscale` commands (including `tailscale cert`
