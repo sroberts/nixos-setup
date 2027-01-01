@@ -751,7 +751,8 @@ in
         master.default_width_fraction = 0.55;
       };
 
-      # SceneFX visual polish: crisp double borders, deeper multi-pass blur,
+      # SceneFX visual polish: crisp double borders, 2-pass blur (Umbriel's
+      # default; measured in #215 to save ~390 mW at idle vs 3-pass/radius 6),
       # soft drop shadows, and translucent window drag feedback. Palette colors
       # come from Noctalia's generated ~/.config/umbriel/noctalia.toml.
       appearance = {
@@ -762,8 +763,8 @@ in
         drag_opacity = 0.85;
         blur = {
           enabled = true;
-          radius = 6;
-          passes = 3;
+          radius = 5;
+          passes = 2;
           noise = 0.02;
           brightness = 0.9;
           contrast = 0.95;
@@ -868,8 +869,10 @@ in
       # floating rules, per-app scrolling ribbon widths, Umbriel-only Ghostty
       # translucency+blur (leaving niri's Ghostty untouched), sticky scratchpad
       # rules, 1Password capture-blocking, and the CRT-scanline screensaver rule.
+      # Deliberately no catch-all `{ blur = true; }` rule (#215): only explicitly
+      # translucent windows (Ghostty, scratchpads, quick-ask) opt into blur so
+      # opaque windows don't pay unnecessary blur passes during animations.
       window_rule = [
-        { blur = true; }
         # Wide workspace apps open at 2/3 of the viewport so browsers, editors,
         # and notes are immediately readable without hitting Mod+R first.
         {
@@ -968,18 +971,16 @@ in
         }
       ];
 
-      # Noctalia shell layer blur (from upstream examples/config.toml), plus
-      # hiding notifications from screenshots and portal screen shares.
+      # Noctalia shell layer blur (cached wallpaper blur via Umbriel's default
+      # `blur_optimized = true`; dropping `blur_optimized = false` avoids the
+      # +2–4% GPU / +90 MHz live re-blur cost measured in #215 while keeping the
+      # frosted aesthetic), plus hiding notifications from screenshots/shares.
       layer_rule = [
         {
           match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$";
           blur = true;
           blur_ignore_alpha = 0.4;
           blur_popups = true;
-        }
-        {
-          match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
-          blur_optimized = false;
         }
         {
           match.namespace = "^noctalia-notification$";
