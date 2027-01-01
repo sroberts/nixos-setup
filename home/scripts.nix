@@ -47,10 +47,15 @@ let
   };
 
   # Rewrites Noctalia's idle timeouts live via `noctalia msg config-set` when
-  # power source changes (battery 5/10/11 min vs AC 15/20/21 min).
+  # power source changes (battery 5/10/11 min vs AC 15/20/21 min) and toggles
+  # power profiles automatically (`power-saver` on battery, restoring `balanced`
+  # on AC while preserving a manual `performance` selection).
   idleTimeouts = pkgs.writeShellApplication {
     name = "idle-timeouts";
-    runtimeInputs = [ config.programs.noctalia.package ];
+    runtimeInputs = [
+      config.programs.noctalia.package
+      osConfig.services.power-profiles-daemon.package
+    ];
     text = onAcFn + "\n" + builtins.readFile ./scripts/idle-timeouts.sh;
   };
 
