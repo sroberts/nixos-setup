@@ -21,6 +21,52 @@
   services.canary.enable = true;
 
   ############################################################
+  # Kernel hardening (hibernate-safe; shared across all hosts)
+  ############################################################
+  # Do NOT enable `security.protectKernelImage`: it locks down hibernation,
+  # which desktop laptops (sjr-fw13) rely on for suspend-then-hibernate.
+  boot.kernel.sysctl = {
+    # Hide kernel pointers and restrict dmesg to CAP_SYSLOG (`sudo dmesg`).
+    "kernel.kptr_restrict" = 2;
+    "kernel.dmesg_restrict" = 1;
+
+    # Block unprivileged eBPF and harden the BPF JIT compiler against spraying.
+    "kernel.unprivileged_bpf_disabled" = 1;
+    "net.core.bpf_jit_harden" = 2;
+
+    # Restrict ptrace to direct descendants (attaching a debugger to an
+    # arbitrary running process requires sudo / CAP_SYS_PTRACE).
+    "kernel.yama.ptrace_scope" = 1;
+
+    # Prevent FIFO and regular-file spoofing in world-writable sticky dirs.
+    "fs.protected_fifos" = 2;
+    "fs.protected_regular" = 2;
+
+    # Loose reverse-path filtering (RFC 3704), matching Tailscale's
+    # `networking.firewall.checkReversePath = "loose"`. Strict mode (1) on
+    # `all` overrides per-interface settings and can drop Tailscale asymmetric
+    # routes and exit-node return traffic.
+    "net.ipv4.conf.all.rp_filter" = 2;
+    "net.ipv4.conf.default.rp_filter" = 2;
+
+    # Ignore and never emit ICMP redirects (IPv4 + IPv6).
+    "net.ipv4.conf.all.accept_redirects" = 0;
+    "net.ipv4.conf.default.accept_redirects" = 0;
+    "net.ipv6.conf.all.accept_redirects" = 0;
+    "net.ipv6.conf.default.accept_redirects" = 0;
+    "net.ipv4.conf.all.send_redirects" = 0;
+    "net.ipv4.conf.default.send_redirects" = 0;
+  };
+
+  # Block rarely used legacy network protocols with a history of kernel CVEs.
+  boot.blacklistedKernelModules = [
+    "dccp"
+    "sctp"
+    "rds"
+    "tipc"
+  ];
+
+  ############################################################
   # Nix / nixpkgs
   ############################################################
   nix.settings.experimental-features = [
