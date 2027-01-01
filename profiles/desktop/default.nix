@@ -11,9 +11,17 @@
     ./greeter.nix
     ./ollama.nix
     ./apps.nix
+    ../../modules/voxtype-hotkey.nix
   ];
 
   home-manager.users.sroberts = import ../../home.nix;
+
+  ############################################################
+  # Isolated voxtype push-to-talk hotkey relay (#227)
+  ############################################################
+  # Replaces `input` group membership on `sroberts` so ordinary user processes
+  # (including AI coding agents) cannot read raw keystrokes from `/dev/input/*`.
+  services.voxtype-hotkey.enable = true;
 
   ############################################################
   # User groups (desktop/hardware additions to profiles/base.nix)
@@ -21,9 +29,5 @@
   users.users.sroberts.extraGroups = [
     "networkmanager"
     "video"
-    # evdev access for voxtype's Right Ctrl push-to-talk listener
-    # (services.voxtype in home.nix). Note what it grants: any process
-    # running as this user can read raw keyboard events.
-    "input"
   ];
 }
