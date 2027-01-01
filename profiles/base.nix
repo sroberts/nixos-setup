@@ -38,6 +38,10 @@
     dates = "weekly";
     options = "--delete-older-than 30d";
   };
+  # Weekly store deduplication (hard-links identical files across /nix/store
+  # on a timer instead of slowing down every build with auto-optimise-store;
+  # especially valuable on sjr-outpost's SD card; #219).
+  nix.optimise.automatic = true;
   # nh — friendlier front end for nixos-rebuild (`nh os switch` builds with
   # nix-output-monitor, shows a package diff, then elevates). `flake` sets
   # NH_FLAKE, so `nh os switch` needs no `.#<host>` and `os-update` (home.nix)
