@@ -62,6 +62,11 @@ let
       binds."Mod+Alt+W" = noRepeat "spawn ${lib.getExe config.my.scripts.webappMenu}";
     }
     {
+      title = "USB devices (USBGuard)";
+      category = "Apps & Menus";
+      binds."Mod+Alt+U" = noRepeat "spawn ${lib.getExe config.my.scripts.usbguardMenu}";
+    }
+    {
       title = "Emoji picker";
       category = "Apps & Menus";
       binds."Mod+Ctrl+E" = noRepeat "spawn noctalia msg panel-toggle launcher '/emo '";

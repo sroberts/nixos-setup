@@ -51,6 +51,7 @@
     config.my.scripts.webappLaunch
     config.my.scripts.quickAsk
     config.my.scripts.localsendShare
+    config.my.scripts.usbguardMenu
     glow
     gh
     railway

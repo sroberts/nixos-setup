@@ -33,6 +33,7 @@ choice=$(
     "Notes" "Toggle Noctalia quick notes panel (or /nt in launcher)" \
     "Wallpaper depth" "Manage foreground depth masks for desktop widgets" \
     "Power profile" "Currently: $profile" \
+    "USB devices" "Approve, block, or copy USBGuard rules (Mod+Alt+U)" \
     "Night light" "Override colour temperature or toggle schedule" \
     "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
     "Run backup now" "restic to the USB drive (asks for admin auth)" \
@@ -82,6 +83,9 @@ case "$choice" in
         ;;
       *) notify "Unknown power profile: $new" ;;
     esac
+    ;;
+  "USB devices")
+    exec usbguard-menu
     ;;
   "Night light")
     # Manual temperature overrides (Noctalia v5.7+ nightlight-temperature-set

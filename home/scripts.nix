@@ -6,6 +6,7 @@
 # `runtimeEnv` (Nix-interpolated store paths / model names), and rationale notes.
 {
   config,
+  lib,
   osConfig,
   pkgs,
   ...
@@ -96,6 +97,7 @@ let
       osConfig.services.power-profiles-daemon.package
       config.my.scripts.screensaver
       quickAsk
+      usbguardMenu
       pkgs.systemd
       pkgs.util-linux # mountpoint
     ];
@@ -212,6 +214,29 @@ let
     ];
     text = builtins.readFile ./scripts/localsend-share.sh;
   };
+
+  # USBGuard IPC event handler (#254): invoked by `usbguard watch -w -e` and
+  # posts a Noctalia v5 notification only when policy blocks/rejects a device.
+  usbguardNotify = pkgs.writeShellApplication {
+    name = "usbguard-notify";
+    runtimeInputs = [
+      config.programs.noctalia.package
+    ];
+    text = builtins.readFile ./scripts/usbguard-notify.sh;
+  };
+
+  # Noctalia v5 dmenu picker for USBGuard devices (#254): authorize blocked
+  # devices for the session, block allowed devices (with confirmation), or copy
+  # sanitized declarative rules (no serial/hash/port) for hosts/<host>/.
+  usbguardMenu = pkgs.writeShellApplication {
+    name = "usbguard-menu";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      pkgs.usbguard
+      pkgs.wl-clipboard
+    ];
+    text = builtins.readFile ./scripts/usbguard-menu.sh;
+  };
 in
 {
   my.scripts = {
@@ -231,6 +256,25 @@ in
       voxtypePostprocess
       quickAsk
       localsendShare
+      usbguardNotify
+      usbguardMenu
       ;
+  };
+
+  # Watch USBGuard IPC events in graphical sessions and show a Noctalia
+  # notification whenever a newly attached device is blocked (#254). Guarded
+  # on `osConfig.services.usbguard.enable` so hosts without USBGuard no-op.
+  systemd.user.services.usbguard-notifier = lib.mkIf osConfig.services.usbguard.enable {
+    Unit = {
+      Description = "Notify via Noctalia when USBGuard blocks a USB device";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.usbguard}/bin/usbguard watch -w -e ${lib.getExe usbguardNotify}";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 }
