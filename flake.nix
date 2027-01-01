@@ -268,12 +268,21 @@
       formatter = lib.genAttrs systems (system: treefmtEval.${system}.config.build.wrapper);
 
       # Flake checks run by `nix flake check` and CI: formatting + static
-      # analysis (nixfmt, statix, deadnix). Umbriel config validation runs at
-      # build time via modules/umbriel-validate.nix (not here, so CI doesn't
-      # compile niri/noctalia/umbriel from source on every PR).
-      checks = lib.genAttrs systems (system: {
-        formatting = treefmtEval.${system}.config.build.check self;
-      });
+      # analysis (nixfmt, statix, deadnix) on every system, plus NixOS VM
+      # integration tests for the canary and Outpost modules (#221). Umbriel
+      # config validation runs at build time via modules/umbriel-validate.nix
+      # (not here, so CI doesn't compile niri/noctalia/umbriel from source).
+      checks = lib.genAttrs systems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          formatting = treefmtEval.${system}.config.build.check self;
+          canary-test = import ./tests/canary.nix { inherit pkgs; };
+          outpost-test = import ./tests/outpost.nix { inherit pkgs; };
+        }
+      );
 
       # Per-project dev environments — the Nix-native take on Omarchy's
       # dev-env installer / Bluefin's devcontainers. Instead of installing a
