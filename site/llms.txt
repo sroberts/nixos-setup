@@ -1,0 +1,35 @@
+# Quartermaster
+
+> A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
+
+A daily-driven NixOS desktop with every choice made and explained in comments: the Umbriel scrolling tiler, Noctalia v5 as the single shell (bar, launcher, menus, lock, greeter), local Ollama and offline dictation, USBGuard and canary tripwires, restic backups, and per-project devShells. Nothing is hand-edited; the machine rebuilds from git. Runs on a Framework 13 AMD laptop, and the same flake manages a headless server (hosts auto-discovered from `hosts/`). Reusable NixOS modules (`outpost`, `canary`, `impermanence`) have VM tests. MIT licensed (wallpapers excluded). It is not a framework: import the exported `nixosModules` (`canary`, `outpost`, `voxtype-hotkey`) or use the devShell templates.
+
+## Docs
+
+- [README](https://github.com/sroberts/quartermaster#readme): pitch, reusable pieces, commands, layout, troubleshooting
+- [AGENTS.md / CLAUDE.md](https://github.com/sroberts/quartermaster/blob/main/CLAUDE.md): rules, gotchas, architecture for coding agents
+- [INSTALL.md](https://github.com/sroberts/quartermaster/blob/main/INSTALL.md): Framework 13 install runbook
+- [hosts/README.md](https://github.com/sroberts/quartermaster/blob/main/hosts/README.md): adding a host with `nix run .#new-host`
+- [hosts/sjr-outpost/README.md](https://github.com/sroberts/quartermaster/blob/main/hosts/sjr-outpost/README.md): Pi 4 server runbook
+- [canary.md](https://github.com/sroberts/quartermaster/blob/main/canary.md): Canarytokens module runbook
+- [backup.md](https://github.com/sroberts/quartermaster/blob/main/backup.md): restic backup and restore
+- [provisioning.md](https://github.com/sroberts/quartermaster/blob/main/provisioning.md): disko + impermanence
+
+## Installed software
+
+- [Apps](https://sroberts.github.io/quartermaster/apps/): graphical apps and declared web apps
+- [TUIs](https://sroberts.github.io/quartermaster/tuis/): full-screen terminal interfaces
+- [CLIs](https://sroberts.github.io/quartermaster/clis/): command-line tools
+- [Keys](https://sroberts.github.io/quartermaster/keys/): every Umbriel keybind
+- [Built here](https://sroberts.github.io/quartermaster/custom/): helper scripts, local packages, modules, the Noctalia plugin, and the system services the repo enables
+
+## Reuse
+
+- [templates/](https://github.com/sroberts/quartermaster/tree/main/templates): `nix flake init -t github:sroberts/quartermaster#<python|node|rust|go>`
+- [modules/](https://github.com/sroberts/quartermaster/tree/main/modules): self-contained NixOS modules
+
+## Project
+
+- [CHANGELOG.md](https://github.com/sroberts/quartermaster/blob/main/CHANGELOG.md)
+- [Releases](https://github.com/sroberts/quartermaster/releases)
+- [CONTRIBUTING.md](https://github.com/sroberts/quartermaster/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/sroberts/quartermaster/blob/main/SECURITY.md)

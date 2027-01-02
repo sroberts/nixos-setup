@@ -21,6 +21,7 @@ let
   # collides with wishlist's own config search path).
   wishlistTailscale = pkgs.writeShellApplication {
     name = "wishlist-ts";
+    meta.description = "SSH host picker for every machine on the tailnet";
     runtimeInputs = with pkgs; [
       wishlist
       tailscale
@@ -34,6 +35,7 @@ let
   # secrets into ~/.zsh_history).
   wishlistTailscaleSetup = pkgs.writeShellApplication {
     name = "wishlist-ts-setup";
+    meta.description = "One-time setup for wishlist-ts credentials, kept out of shell history";
     runtimeInputs = with pkgs; [ coreutils ];
     text = builtins.readFile ./scripts/wishlist-ts-setup.sh;
   };
@@ -43,6 +45,7 @@ let
   # runs on AC.
   suspendUnlessOnAc = pkgs.writeShellApplication {
     name = "suspend-unless-on-ac";
+    meta.description = "Idle sleep step that skips sleep on AC but never the lock";
     runtimeInputs = [ pkgs.systemd ];
     text = onAcFn + "\n" + builtins.readFile ./scripts/suspend-unless-on-ac.sh;
   };
@@ -53,6 +56,7 @@ let
   # on AC while preserving a manual `performance` selection).
   idleTimeouts = pkgs.writeShellApplication {
     name = "idle-timeouts";
+    meta.description = "Switches idle timings and power profile when the charger goes in or out";
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.services.power-profiles-daemon.package
@@ -64,6 +68,7 @@ let
   # windows in Umbriel, or spawn through Umbriel.
   launchOrFocus = pkgs.writeShellApplication {
     name = "launch-or-focus";
+    meta.description = "Focus an app if it's open, cycle its windows on repeat presses, launch it if not";
     runtimeInputs = [
       osConfig.programs.umbriel.package
       pkgs.jq
@@ -75,6 +80,7 @@ let
   # normal browser window in Umbriel.
   openLink = pkgs.writeShellApplication {
     name = "open-link";
+    meta.description = "Default link handler that opens Chromium and focuses the browser window";
     runtimeInputs = [
       osConfig.programs.umbriel.package
       pkgs.chromium
@@ -86,6 +92,7 @@ let
   # System menu (Mod+Alt+Space) via `noctalia dmenu`.
   systemMenu = pkgs.writeShellApplication {
     name = "system-menu";
+    meta.description = "Lock, keybinds, power profile, keep-awake, backup, and power actions in one picker";
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.umbriel.package
@@ -105,6 +112,7 @@ let
   # (so Noctalia's lock and screen-off still fire).
   keepawake = pkgs.writeShellApplication {
     name = "keepawake";
+    meta.description = "Hold off sleep and lid suspend for one job or until toggled off, while the screen still locks";
     runtimeInputs = [
       pkgs.systemd
       pkgs.libnotify
@@ -116,6 +124,7 @@ let
   # input-rev table, and (on yes) push + open a PR. Never activates.
   osUpdate = pkgs.writeShellApplication {
     name = "os-update";
+    meta.description = "Update flake inputs in a throwaway worktree, build, diff the packages, and open a PR";
     runtimeInputs = [
       pkgs.git
       pkgs.gh
@@ -132,6 +141,7 @@ let
   # os-diff — generation-aware nvd diff between NixOS generations.
   osDiff = pkgs.writeShellApplication {
     name = "os-diff";
+    meta.description = "Show the package diff between any two NixOS generations";
     runtimeInputs = [
       pkgs.nvd
       pkgs.coreutils
@@ -142,6 +152,7 @@ let
   # Generalized single-line status bar for Claude Code + Antigravity CLI (`agy`).
   agentStatusline = pkgs.writeShellApplication {
     name = "agent-statusline";
+    meta.description = "One-line status bar for Claude Code and Antigravity CLI";
     runtimeInputs = [
       pkgs.jq
       pkgs.gnused
@@ -158,6 +169,7 @@ let
   # launch time (no PAT in repo or /nix/store; #233).
   githubMcp = pkgs.writeShellApplication {
     name = "github-mcp";
+    meta.description = "GitHub MCP server that borrows gh's token at launch, so no token is stored";
     runtimeInputs = [
       pkgs.gh
       pkgs.github-mcp-server
@@ -168,6 +180,7 @@ let
   # Local Ollama post-processor for voxtype transcriptions (#236).
   voxtypePostprocess = pkgs.writeShellApplication {
     name = "voxtype-postprocess";
+    meta.description = "Cleans up dictated text with a local Ollama model";
     runtimeInputs = [
       pkgs.curl
       pkgs.jq
@@ -182,6 +195,7 @@ let
   # single-keystroke hand-off to Claude or local agent model.
   quickAsk = pkgs.writeShellApplication {
     name = "quick-ask";
+    meta.description = "Floating prompt answered by a local model, with one-key hand-off to Claude";
     runtimeInputs = [
       config.programs.ghostty.package
       pkgs.curl
@@ -204,6 +218,7 @@ let
   # exit.
   localsendShare = pkgs.writeShellApplication {
     name = "localsend-share";
+    meta.description = "Runs LocalSend with its firewall port open only while it runs";
     runtimeInputs = [
       pkgs.localsend
       pkgs.procps
@@ -216,6 +231,7 @@ let
   # posts a Noctalia v5 notification only when policy blocks/rejects a device.
   usbguardNotify = pkgs.writeShellApplication {
     name = "usbguard-notify";
+    meta.description = "Notification when USBGuard blocks a device";
     runtimeInputs = [
       config.programs.noctalia.package
     ];
@@ -227,6 +243,7 @@ let
   # sanitized declarative rules (no serial/hash/port) for hosts/<host>/.
   usbguardMenu = pkgs.writeShellApplication {
     name = "usbguard-menu";
+    meta.description = "Allow or block a USB device, or copy a serial-free rule to commit";
     runtimeInputs = [
       config.programs.noctalia.package
       pkgs.usbguard
@@ -240,6 +257,7 @@ let
   # copy to clipboard, and toast a preview via Noctalia v5.
   screenOcr = pkgs.writeShellApplication {
     name = "screen-ocr";
+    meta.description = "Offline OCR of a screen region, copied to the clipboard";
     runtimeInputs = [
       config.programs.noctalia.package
       pkgs.grim
@@ -257,6 +275,7 @@ let
   # (`lock-secrets --all` also locks the GNOME login keyring).
   lockSecrets = pkgs.writeShellApplication {
     name = "lock-secrets";
+    meta.description = "Clears cached SSH keys and session secrets before sleep, or on demand";
     runtimeInputs = [
       config.programs.noctalia.package
       pkgs.openssh

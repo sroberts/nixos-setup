@@ -14,6 +14,12 @@
       internal = true;
       description = "Ghostty app-id used by the fullscreen screensaver.";
     };
+    umbriel.keybindDocs = lib.mkOption {
+      type = lib.types.listOf (lib.types.attrsOf lib.types.str);
+      default = [ ];
+      internal = true;
+      description = "Title, category, and keys of each categorised Umbriel bind, read by the project page build (site/).";
+    };
     umbriel.extraHeader = lib.mkOption {
       type = lib.types.str;
       default = "";

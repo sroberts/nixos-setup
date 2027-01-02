@@ -598,6 +598,7 @@ let
   # reading this public module does not reveal which items are canaries.
   canarySetup = pkgs.writeShellApplication {
     name = "canary-setup";
+    meta.description = "Wizard that seeds canary tokens and randomized decoys on the device";
     runtimeInputs = with pkgs; [
       coreutils
       jq
@@ -1139,6 +1140,7 @@ let
   # Prints deployment, watch, and service state without leaking secret values.
   canaryStatus = pkgs.writeShellApplication {
     name = "canary-status";
+    meta.description = "Shows deployment, watch, and service state without printing secrets";
     runtimeInputs = with pkgs; [
       audit
       coreutils
@@ -1221,6 +1223,7 @@ let
   # Sends one explicit test trigger to verify end-to-end delivery.
   canaryTest = pkgs.writeShellApplication {
     name = "canary-test";
+    meta.description = "Sends one test trigger to check alerts arrive";
     runtimeInputs = [ canaryDispatch ];
     text = ''
       if [ "$(id -u)" -ne 0 ]; then

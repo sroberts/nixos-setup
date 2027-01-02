@@ -279,6 +279,26 @@
         // {
           topology = topology.config.output;
         }
+        # The GitHub Pages project page, built from this tree: the config
+        # excerpt, keybind reference, and recent changes are read from the
+        # repo at build time, so the page cannot drift from the code.
+        # `.github/workflows/pages.yml` deploys it on every push to main.
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          site =
+            let
+              host = self.nixosConfigurations.sjr-fw13;
+            in
+            pkgs.callPackage ./site {
+              src = self;
+              rev = self.rev or "main";
+              keybinds = host.config.home-manager.users.sroberts.my.umbriel.keybindDocs;
+              software = import ./site/software.nix {
+                inherit lib host;
+                src = self;
+                ownPackages = lib.genAttrs pkgNames (name: pkgs.${name});
+              };
+            };
+        }
       );
 
       nixosConfigurations = lib.genAttrs hostNames mkHost;
@@ -356,6 +376,10 @@
           outpost-test = import ./tests/outpost.nix { inherit pkgs; };
           impermanence-test = import ./tests/impermanence.nix { inherit pkgs inputs; };
         }
+        # The project page builds in CI too, so a stale excerpt anchor, an
+        # unsorted package or a script without a description fails the PR
+        # instead of the Pages deploy after merge.
+        // lib.optionalAttrs (system == "x86_64-linux") { inherit (self.packages.${system}) site; }
       );
 
       # Per-project dev environments — the Nix-native take on Omarchy's
