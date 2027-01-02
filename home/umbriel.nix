@@ -1,4 +1,4 @@
-# Umbriel Wayland compositor configuration (side-by-side with niri).
+# Umbriel Wayland compositor configuration.
 #
 # Keybinds are declared once in `bindEntries` below and drive BOTH
 # `programs.umbriel.settings.keybinds` and the `# Umbriel Config GUI keybind
@@ -645,19 +645,12 @@ in
     }
   }";
 
-  # Umbriel config — side-by-side compositor from the Noctalia ecosystem
-  # (picked in noctalia-greeter via the session menu / F3). Mirrors the niri
-  # setup above (outputs, touchpad, lid-close lock, screensaver rule, and the
-  # full keybind muscle-memory map) while keeping Umbriel's own defaults for
-  # scrolling layout, Noctalia layer blur, and portal helper floating rules.
-  #
-  # Unlike niri-nix, Umbriel's HM module does not run build-time validation
-  # (upstream removed `validateConfig`); check changes with
-  # `umbriel config validate` after building.
+  # Umbriel config — primary Wayland compositor from the Noctalia ecosystem
+  # (validated at build time by modules/umbriel-validate.nix).
   programs.umbriel = {
     enable = true;
     # Same store path the NixOS module installs, so CLI and compositor stay in
-    # lockstep (matching wayland.windowManager.niri.package above).
+    # lockstep.
     package = osConfig.programs.umbriel.package;
 
     settings = {
@@ -686,7 +679,7 @@ in
       # Noctalia runs as a systemd user unit bound to graphical-session.target
       # (which umbriel.service brings up once ready), so `general.autostart` is
       # deliberately omitted — no duplicate bars on rebuild.
-      # `show_cheatsheet = false` matches niri's `hotkey-overlay.skip-at-startup`;
+      # `show_cheatsheet = false` suppresses the startup overlay;
       # the cheatsheet is still one key away on Mod+Shift+Slash and the system menu.
       # `xwayland_native_resolution = true` keeps remaining XWayland clients sharp
       # on the 2.8K Framework panel (`scale = 2.0`) instead of 1x upscaling.
@@ -695,10 +688,9 @@ in
         xwayland_native_resolution = true;
       };
 
-      # Lock on lid close on AC (same rationale as niri's switch-events.lid-close:
-      # HandleLidSwitchExternalPower = "ignore" so swayidle's before-sleep never
-      # fires when plugged in). Absolute store path so the hook does not depend
-      # on PATH. Note: unlike niri (edge-triggered), Umbriel also runs the
+      # Lock on lid close on AC (HandleLidSwitchExternalPower = "ignore" so
+      # swayidle's before-sleep never fires when plugged in). Absolute store
+      # path so the hook does not depend on PATH. Note: Umbriel also runs the
       # matching lid event once at startup if the lid is already closed.
       events.lid_close = "${config.programs.noctalia.package}/bin/noctalia msg session lock";
 
@@ -876,8 +868,8 @@ in
       ];
 
       # Window rules combine in order. Includes Umbriel's stock Noctalia/portal
-      # floating rules, per-app scrolling ribbon widths, Umbriel-only Ghostty
-      # translucency+blur (leaving niri's Ghostty untouched), sticky scratchpad
+      # floating rules, per-app scrolling ribbon widths, Ghostty
+      # translucency+blur, sticky scratchpad
       # rules, 1Password capture-blocking, and the CRT-scanline screensaver rule.
       # Deliberately no catch-all `{ blur = true; }` rule (#215): only explicitly
       # translucent windows (Ghostty, scratchpads, quick-ask) opt into blur so
@@ -886,7 +878,7 @@ in
         # Wide workspace apps open at 2/3 of the viewport so browsers, editors,
         # and notes are immediately readable without hitting Mod+R first.
         {
-          match.app_id = "^([Cc]hromium(-browser)?|firefox|dev\\.zed\\.Zed|(md\\.obsidian\\.)?[Oo]bsidian|[Tt]ypora|herdr-app)$";
+          match.app_id = "^([Cc]hromium(-browser)?|firefox|dev\\.zed\\.Zed|(md\\.obsidian\\.)?[Oo]bsidian|[Tt]ypora|herdr-app|[Aa]ntigravity)$";
           default_scrolling_extent = 0.667;
         }
         # Chat / comms apps default to a compact 1/3 ribbon column.

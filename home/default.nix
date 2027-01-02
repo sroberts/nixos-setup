@@ -44,8 +44,7 @@
   #
   # The handler is open-link.desktop (xdg.desktopEntries), not
   # chromium-browser.desktop directly: it opens the URL in the same Chromium
-  # and then focuses that window, which niri otherwise never does for a link
-  # handed to an already-running Chromium (`openLink` in the let block).
+  # and then focuses that window via `launch-or-focus` (`openLink` in home/scripts.nix).
   xdg.mimeApps = {
     enable = true;
     defaultApplications = {
@@ -54,9 +53,9 @@
       "x-scheme-handler/https" = "open-link.desktop";
       "x-scheme-handler/about" = "open-link.desktop";
       "x-scheme-handler/unknown" = "open-link.desktop";
-      # Claude Code's URL handler (claude-cli://...) — preserved from the
-      # runtime mimeapps.list so `claude` URL launches still work.
+      # Claude Code & Antigravity desktop OAuth/URL handlers.
       "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+      "x-scheme-handler/antigravity" = "antigravity-hub.desktop";
       # Default file manager (`xdg-open <dir>`, browser "Show in folder") and
       # archive handler (Luciole v1.1.0+ browses and drag-extracts archives
       # natively).

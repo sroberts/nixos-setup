@@ -2,6 +2,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 {
@@ -81,11 +82,66 @@
   programs.fzf = {
     enable = true;
     enableZshIntegration = true;
+    # Hand Ctrl-R cleanly to Atuin below while keeping fzf's Alt-C / Ctrl-T widgets.
+    historyWidget.command = "";
+  };
+
+  # atuin — searchable, directory- and exit-code-aware SQLite shell history
+  # on Ctrl-R (#293). Kept 100% local (`auto_sync = false`, no cloud account;
+  # can point at a self-hosted `services.atuin` on sjr-outpost later).
+  # `--disable-up-arrow` preserves standard instant Up-arrow recall in zsh.
+  programs.atuin = {
+    enable = true;
+    enableZshIntegration = true;
+    flags = [ "--disable-up-arrow" ];
+    settings = {
+      auto_sync = false;
+      update_check = false;
+      sync_address = "";
+      style = "compact";
+      inline_height = 20;
+      search_mode = "fuzzy";
+      filter_mode_shell_up_key_binding = "directory";
+      secrets_filter = true;
+    };
   };
 
   programs.eza = {
     enable = true;
     enableZshIntegration = true;
+  };
+
+  # yazi — fast Rust terminal file manager with native Ghostty Kitty-graphics
+  # image/PDF/SVG/archive previews (#292). `shellWrapperName = "y"` installs
+  # the zsh `y` function that changes the shell's cwd on exit. `theme` is left
+  # unset so Noctalia's community `yazi` template (home/noctalia.nix) can write
+  # `~/.config/yazi/flavors/noctalia.yazi/` and `~/.config/yazi/theme.toml`.
+  programs.yazi = {
+    enable = true;
+    enableZshIntegration = true;
+    shellWrapperName = "y";
+    extraPackages = with pkgs; [
+      poppler-utils # PDF previews (`pdftoppm`)
+      p7zip # archive previews (`7z`)
+      resvg # crisp SVG previews
+    ];
+    settings = {
+      mgr = {
+        ratio = [
+          1
+          3
+          4
+        ];
+        sort_by = "natural";
+        sort_dir_first = true;
+        show_hidden = false;
+        show_symlink = true;
+      };
+      preview = {
+        max_width = 1600;
+        max_height = 1200;
+      };
+    };
   };
 
   # bat — syntax-highlighted `cat` (see shellAliases above).
@@ -133,7 +189,7 @@
   # Noctalia injects it; defining it too would make a duplicate TOML table.
   programs.starship.enable = true;
 
-  # ghostty — primary terminal (see niri binds + home.sessionVariables.TERMINAL).
+  # ghostty — primary terminal (see Umbriel binds + home.sessionVariables.TERMINAL).
   # Noctalia owns the theme now (issue #62): the `ghostty` builtin template
   # renders the colors to ~/.config/ghostty/themes/noctalia, and its apply.sh
   # no-ops on THIS config the moment it sees `theme = noctalia` already set —
@@ -301,5 +357,28 @@
       credential."https://gist.github.com".helper = "!gh auth git-credential";
     };
   };
+
+  # Jujutsu (`jj`) + `jjui` TUI (#294): Git-compatible VCS with first-class
+  # stacked-branch workflows (replaces manual multi-PR `git rebase` chains
+  # while interoperating seamlessly with colocated Git repos and `gh`).
+  programs.jujutsu = {
+    enable = true;
+    settings = {
+      user = {
+        name = "Scott J Roberts";
+        email = "44774+sroberts@users.noreply.github.com";
+      };
+      ui = {
+        default-command = "log";
+        editor = "nvim";
+        diff-formatter = ":git";
+      };
+      snapshot = {
+        auto-update-stale = true;
+      };
+    };
+  };
+
+  programs.jjui.enable = true;
 
 }

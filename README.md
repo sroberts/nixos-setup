@@ -32,6 +32,7 @@ Several of these were picked after the obvious choice broke; the comment next to
 | Shell | Noctalia v5, as a systemd user unit | Not a compositor autostart: a rebuild used to leave the old bar running next to the new one ([home/noctalia.nix](home/noctalia.nix)). |
 | Menus | `noctalia dmenu` | No rofi, wofi, or fuzzel. One themed panel for every picker. |
 | Lock | Noctalia's lock, called directly | The shell ignores logind's lock signal, so `loginctl lock-session` would do nothing. Lid close, idle, and the screensaver all call `noctalia msg session lock`. |
+| Auth | Fingerprint, then YubiKey | Either one answers `sudo` and polkit prompts. Both are off at login on purpose: only a typed password unlocks the login keyring ([profiles/desktop/security.nix](profiles/desktop/security.nix)). |
 | Idle | Noctalia idle manager + power hooks | Timings are rewritten when the charger goes in or out. On AC it never sleeps, but still locks and blanks. |
 | Keep-awake | logind sleep inhibitor | Deliberately not the shell's caffeine mode, which also blocks the lock screen. |
 | Power | power-profiles-daemon, not TLP | power-saver on battery, balanced on AC, a manual performance pick left alone. Charging stops at 80%. |
@@ -56,6 +57,7 @@ Where nothing off the shelf fit, the repo has its own tool, declared in Nix with
 | Dictation relay | hold Right Ctrl | A sandboxed system service reads only Right Ctrl, so your user and any AI agent running as you can't read raw keystrokes. `Super+Alt+V` dictates a cleaned-up prompt ([modules/voxtype-hotkey.nix](modules/voxtype-hotkey.nix)). |
 | `screensaver` | 5 min idle | A spy-movie quote animated fullscreen on every screen. Input within 5 seconds returns to the desktop; after that every exit locks ([home/screensaver.nix](home/screensaver.nix)). |
 | `keepawake` | `Super+Alt+I` | Holds off sleep and lid-suspend while the screen still locks. |
+| `lock-secrets` | before sleep | Clears cached SSH agent keys and the clipboard before every suspend or hibernate, and sleep waits until it is done; `lock-secrets --all` also locks the login keyring. |
 | `usbguard-menu` | `Super+Alt+U` | Notifies on blocked devices, allows one for the session, or copies a serial-free rule to commit. |
 | Backup status | bar widget | A Noctalia plugin written for this repo: snapshot age, free space, next run, "back up now", logs ([assets/noctalia-plugins/backup-status/](assets/noctalia-plugins/backup-status/)). |
 | Canary tripwires | `sudo canary-setup` | Honeyfiles, fake cloud keys, and login tripwires, randomized on the device ([modules/canary.nix](modules/canary.nix)). |
@@ -103,6 +105,9 @@ The same flake manages every machine I run. Hosts are auto-discovered from `host
 
 - **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`): Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running Umbriel with the Noctalia v5 shell, on an encrypted disk with hibernation-capable swap. See [INSTALL.md](INSTALL.md).
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`): headless Raspberry Pi 4 running [Outpost](https://github.com/sroberts/outpost) ([modules/outpost.nix](modules/outpost.nix)) for self-hosted services behind Tailscale and Outpost's login gateway. See [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md).
+
+![Fleet topology: sjr-fw13 and sjr-outpost on the tailnet and LAN, with the USB backup drive](assets/topology.webp)
+*Generated from `nixosConfigurations` by [nix-topology](https://github.com/oddlama/nix-topology) (`nix build .#topology`): [topology.nix](topology.nix)*
 
 ## Where to start
 
@@ -166,6 +171,7 @@ After every config edit you intend to keep, commit it. The repo is the source of
 | Path | What it is |
 |---|---|
 | `flake.nix` | Inputs, host auto-discovery (`mkHost`), and the `formatter`, `checks`, `packages`, `overlays`, `apps`, `deploy`, and `templates` outputs. lanzaboote is commented out until [secure-boot.md](secure-boot.md). |
+| `topology.nix` | Fleet diagram annotations for nix-topology (`nix build .#topology`, rendered to `assets/topology.webp`). |
 | `treefmt.nix` | Formatter and lint config (`deadnix`, `statix`, `nixfmt`) behind `nix fmt` and `nix flake check`. |
 | `profiles/base.nix` | Every host: Nix/GC policy, `nh`, locale, Tailscale, key-only SSH, Avahi, `zsh`, the user, core CLI tools, kernel hardening. |
 | `profiles/desktop.nix` + `profiles/desktop/` | Laptop/desktop stack: boot and power (Plymouth, scx_bpfland, earlyoom), backups, audio and network, greeter, Ollama, GUI apps. |
