@@ -86,6 +86,7 @@
   # Nix installs a second 624 MiB unconfigured copy in system-path.
   # One-off tools like `rpi-imager` run on demand via `, rpi-imager`.
   environment.systemPackages = with pkgs; [
+    antigravity-hub
     chromium
     discord
     firefox

@@ -53,9 +53,9 @@
       "x-scheme-handler/https" = "open-link.desktop";
       "x-scheme-handler/about" = "open-link.desktop";
       "x-scheme-handler/unknown" = "open-link.desktop";
-      # Claude Code's URL handler (claude-cli://...) — preserved from the
-      # runtime mimeapps.list so `claude` URL launches still work.
+      # Claude Code & Antigravity desktop OAuth/URL handlers.
       "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+      "x-scheme-handler/antigravity" = "antigravity-hub.desktop";
       # Default file manager (`xdg-open <dir>`, browser "Show in folder") and
       # archive handler (Luciole v1.1.0+ browses and drag-extracts archives
       # natively).
