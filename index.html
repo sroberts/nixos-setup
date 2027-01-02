@@ -53,7 +53,7 @@
   </section>
 
   <figure class="result wrap">
-    <img src="assets/workspace.webp" width="2558" height="1439" fetchpriority="high" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
+    <img data-zoom src="assets/workspace.webp" width="2558" height="1439" fetchpriority="high" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
     <figcaption>Umbriel workspace: Ghostty at 0.92 opacity, blur, colors taken from the wallpaper</figcaption>
   </figure>
 
@@ -152,9 +152,9 @@
         <li><h3><code>os-update</code><kbd>CLI</kbd></h3><p>Update inputs in a throwaway worktree, build, diff the packages, open a PR. Its partner <code>os-diff</code> shows what any past rebuild changed.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/os-update.sh">home/scripts/os-update.sh</a></li>
       </ul>
       <div class="shots">
-        <figure class="big"><img src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>system-menu on <kbd>Super+Alt+Space</kbd></figcaption></figure>
-        <figure><img src="assets/lockscreen.webp" width="2560" height="1440" loading="lazy" alt="Noctalia lock screen with blurred wallpaper and a fingerprint prompt"><figcaption>Lock screen with fingerprint</figcaption></figure>
-        <figure><img src="assets/desktop.webp" width="2558" height="1437" loading="lazy" alt="Clean desktop with a full-width frosted Noctalia bar over the wallpaper"><figcaption>Noctalia bar, themed from the wallpaper</figcaption></figure>
+        <figure class="big"><img data-zoom src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>system-menu on <kbd>Super+Alt+Space</kbd></figcaption></figure>
+        <figure><img data-zoom src="assets/lockscreen.webp" width="2560" height="1440" loading="lazy" alt="Noctalia lock screen with blurred wallpaper and a fingerprint prompt"><figcaption>Lock screen with fingerprint</figcaption></figure>
+        <figure><img data-zoom src="assets/desktop.webp" width="2558" height="1437" loading="lazy" alt="Clean desktop with a full-width frosted Noctalia bar over the wallpaper"><figcaption>Noctalia bar, themed from the wallpaper</figcaption></figure>
       </div>
     </div>
   </section>
@@ -225,6 +225,15 @@ nix develop -c python --version</code></pre>
   <p>By <a href="https://github.com/sroberts">Scott J Roberts</a></p>
 </footer>
 
+<dialog class="lightbox" aria-label="Screenshot, full size">
+  <div class="lb-stage"><img class="lb-img" alt=""></div>
+  <div class="lb-bar">
+    <p class="lb-cap"></p>
+    <span class="lb-hint">Click the image for actual size</span>
+    <button type="button" class="lb-close">Close <kbd>Esc</kbd></button>
+  </div>
+</dialog>
+
 <script>
 document.querySelectorAll('button.copy').forEach(function (b) {
   b.addEventListener('click', function () {
@@ -235,6 +244,76 @@ document.querySelectorAll('button.copy').forEach(function (b) {
     });
   });
 });
+(function () {
+  var dlg = document.querySelector('.lightbox');
+  var stage = dlg.querySelector('.lb-stage');
+  var big = dlg.querySelector('.lb-img');
+  var cap = dlg.querySelector('.lb-cap');
+  var hint = dlg.querySelector('.lb-hint');
+  var current = null;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var morph = function (fn) {
+    if (!document.startViewTransition || calm.matches) { fn(); return; }
+    document.startViewTransition(fn);
+  };
+
+  document.querySelectorAll('img[data-zoom]').forEach(function (img) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'zoom';
+    btn.setAttribute('aria-label', 'View full size: ' + img.alt);
+    img.parentNode.insertBefore(btn, img);
+    btn.appendChild(img);
+    btn.addEventListener('click', function () { open(img); });
+  });
+
+  function open(img) {
+    current = img;
+    var fig = img.closest('figure');
+    var fc = fig && fig.querySelector('figcaption');
+    big.src = img.currentSrc || img.src;
+    big.alt = img.alt;
+    cap.textContent = fc ? fc.textContent : img.alt;
+    img.style.viewTransitionName = 'shot';
+    morph(function () {
+      img.style.viewTransitionName = '';
+      big.style.viewTransitionName = 'shot';
+      stage.classList.remove('actual');
+      dlg.showModal();
+    });
+  }
+
+  function close() {
+    if (!dlg.open) return;
+    var img = current;
+    stage.classList.remove('actual');
+    hint.textContent = 'Click the image for actual size';
+    stage.scrollTo(0, 0);
+    morph(function () {
+      big.style.viewTransitionName = '';
+      if (img) img.style.viewTransitionName = 'shot';
+      dlg.close();
+      if (img) img.closest('button').focus({ preventScroll: true });
+    });
+    setTimeout(function () { if (img) img.style.viewTransitionName = ''; }, 600);
+  }
+
+  big.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var r = big.getBoundingClientRect();
+    var fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    var on = stage.classList.toggle('actual');
+    hint.textContent = on ? 'Click the image to fit' : 'Click the image for actual size';
+    if (on) {
+      stage.scrollLeft = fx * stage.scrollWidth - stage.clientWidth / 2;
+      stage.scrollTop = fy * stage.scrollHeight - stage.clientHeight / 2;
+    }
+  });
+  stage.addEventListener('click', function (e) { if (e.target === stage) close(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+  dlg.querySelector('.lb-close').addEventListener('click', close);
+  dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+})();
 </script>
 </body>
 </html>

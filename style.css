@@ -201,6 +201,66 @@ footer {
 }
 footer a { color: var(--text-2); }
 
+/* zoomable screenshots */
+.zoom {
+  display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none;
+  cursor: zoom-in; border-radius: 12px;
+}
+.zoom img { transition: border-color 150ms var(--ease), opacity 150ms var(--ease); }
+.zoom:hover img { border-color: var(--line-strong); opacity: 0.92; }
+.zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.lightbox {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; background: transparent; color: #ededed; overflow: hidden;
+  display: none; flex-direction: column;
+}
+.lightbox[open] { display: flex; }
+.lightbox::backdrop { background: #0a0a0b; }
+.lightbox { background: #0a0a0b; }
+html:has(.lightbox[open]) { overflow: hidden; }
+.lb-stage {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  padding: 24px 24px 0; overflow: auto; overscroll-behavior: contain;
+}
+.lb-img {
+  display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
+  border-radius: 8px; cursor: zoom-in; user-select: none;
+}
+.lb-stage.actual { display: block; padding: 0; cursor: grab; }
+.lb-stage.actual .lb-img { max-width: none; max-height: none; border-radius: 0; cursor: zoom-out; }
+.lb-bar {
+  flex: none; display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 24px;
+  font-size: 14px; line-height: 20px;
+}
+.lb-cap { color: #a1a1a6; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-hint { color: #85858b; font: 400 12px/16px var(--mono); }
+.lb-close {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px;
+  border-radius: 8px; border: 1px solid rgba(237, 237, 237, 0.16); background: #232325; color: #ededed;
+  font: 500 14px/1 var(--sans); cursor: pointer; transition: border-color 150ms var(--ease);
+}
+.lb-close:hover { border-color: rgba(237, 237, 237, 0.32); }
+.lb-close kbd { background: #19191b; color: #a1a1a6; border-color: rgba(237, 237, 237, 0.16); }
+
+/* the morph: the clicked screenshot grows into the full view and back */
+::view-transition-group(shot) { animation-duration: 420ms; animation-timing-function: var(--ease); }
+::view-transition-old(shot), ::view-transition-new(shot) { height: 100%; object-fit: contain; animation-duration: 420ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: var(--ease); }
+
+/* no View Transitions, or reduced motion: a short fade */
+@media (prefers-reduced-motion: no-preference) {
+  @supports not (view-transition-name: none) {
+    .lightbox[open] { animation: lb-in 240ms var(--ease); }
+    @keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
+  }
+}
+@media (max-width: 720px) {
+  .lb-hint { display: none; }
+  .lb-stage { padding: 12px 12px 0; }
+  .lb-bar { padding: 0 12px; }
+}
+
 /* one entrance, for the hero only */
 @media (prefers-reduced-motion: no-preference) {
   .hero-text, .hero-side, .result { animation: rise 400ms var(--ease) both; }
