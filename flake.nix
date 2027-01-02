@@ -243,6 +243,20 @@
     {
       overlays.default = pkgsOverlay;
 
+      # Self-contained modules another flake can import, e.g.
+      #   inputs.quartermaster.url = "github:sroberts/quartermaster";
+      #   imports = [ inputs.quartermaster.nixosModules.canary ];
+      # The repo is public, so that fetch needs no token. This flake's own
+      # hosts still build from the local clone and never take it as an input
+      # (CONTRIBUTING.md). modules/impermanence.nix is left out: it imports
+      # this flake's own `inputs.impermanence`, which a consumer lacks.
+      nixosModules = {
+        canary = ./modules/canary.nix;
+        outpost = ./modules/outpost.nix;
+        voxtype-hotkey = ./modules/voxtype-hotkey.nix;
+      };
+      homeModules.umbriel-validate = ./modules/umbriel-validate.nix;
+
       packages = lib.genAttrs systems (
         system:
         let
@@ -382,8 +396,9 @@
       # on first use) — they do NOT follow this repo's nixpkgs, so a project
       # stays reproducible when cloned onto a machine without this config.
       #
-      # Referenced by local path, never as `github:sroberts/nixos-setup` —
-      # same reason this repo is never a flake input (see CONTRIBUTING.md).
+      # On this machine, reference them by local path. Elsewhere,
+      # `nix flake init -t github:sroberts/quartermaster#python` works too: the
+      # repo is public, so the fetch needs no token.
       templates =
         let
           # Shared hint printed after `nix flake init`. In a git repo, flakes
