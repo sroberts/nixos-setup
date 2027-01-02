@@ -1,34 +1,33 @@
 # nixos-setup
 
-NixOS flake for a Framework 13 laptop and Raspberry Pi server.
+An opinionated, reproducible Linux desktop, declared in one NixOS flake.
 
-Personal config, daily-driven · `x86_64-linux` and `aarch64-linux` · NixOS unstable · MIT
+Daily-driven · niri + Umbriel · Noctalia v5 · NixOS unstable · MIT
 
 ![Umbriel scrolling workspace with translucent Ghostty, Neovim, and btop](assets/screenshots/workspace.webp)
 *Tiled Ghostty (`0.92` opacity) with Umbriel blur, 10 px rounded corners, and Material You theming (`nvim` + `btop`): [home/umbriel.nix](home/umbriel.nix), [home/noctalia.nix](home/noctalia.nix), [home/shell.nix](home/shell.nix)*
 
-This repo is the source of truth for every machine I run: each host is a function of these files, and CI evaluates every host on every PR. It is meant to be read and borrowed from, not imported whole. Hosts hardcode my user and hardware, and the flake exports no `nixosModules`.
+Every choice is already made: the compositor, the shell, the keybinds, the idle timings, the backups, the firewall. Each one sits next to a comment that explains why. Wipe the disk, clone the repo, rebuild, and you get the same machine back. It is meant to be read, forked, and borrowed from, not imported whole: hosts hardcode my user and hardware, and the flake exports no `nixosModules`.
 
 ## Why
 
-- **Framework 13 AMD fixes, written down.** The Ryzen AI 300 / Radeon 840M host runs ROCm Ollama on the iGPU (`gfx1152` mapped to `11.5.0`), suspend-then-hibernate onto LUKS swap, and a 6.18 LTS kernel pinned after 7.3.0 froze on hibernate. The comments record why: [hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix).
-- **Hosts are auto-discovered, across two architectures.** `flake.nix` reads `./hosts` with `builtins.readDir`, so adding a machine never touches `flake.nix`. `nix run .#new-host` scaffolds the directory: [scripts/new-host.sh](scripts/new-host.sh).
-- **One nixpkgs in the closure.** Every input `follows = "nixpkgs"`, including niri (from niri-nix, which builds against current nixpkgs), so niri, mesa, and glibc never skew: [flake.nix](flake.nix).
-- **Host defense built for a public repo.** The Canarytokens module keeps only the mechanism in Nix. Token URLs, decoy paths, and env var names are randomized on the device under root-only `/etc/canary/`, so reading this repo does not reveal which files are traps: [modules/canary.nix](modules/canary.nix), [canary.md](canary.md).
+A modern Linux desktop is hundreds of small decisions, usually made one at a time in dotfiles that drift until nobody remembers why. This repo makes them once, in code. The opinions:
 
-## Hosts
-
-- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`): Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri and Umbriel side by side with the Noctalia v5 shell, on an encrypted disk with hibernation-capable swap. See [INSTALL.md](INSTALL.md).
-- **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`): headless Raspberry Pi 4 running [Outpost](https://github.com/sroberts/outpost) ([modules/outpost.nix](modules/outpost.nix)) for self-hosted services behind Tailscale and Outpost's login gateway. See [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md).
+- **Declared, or it doesn't exist.** No hand-edited config files and no `curl | sh` installers. What Nix can't own, like sign-ins and firmware updates, lands in a generated `~/TODO.md`: [home/activation.nix](home/activation.nix).
+- **Keyboard first, windows on a scrolling strip.** niri and Umbriel run side by side. `Super+Shift+<letter>` focuses an app if it's open and launches it if not, and every bind has a title in the `Super+Shift+/` overlay: [home/niri.nix](home/niri.nix), [home/umbriel.nix](home/umbriel.nix).
+- **One shell for everything.** Noctalia draws the bar, launcher, menus, notifications, lock screen, and greeter, themed from the wallpaper. Every picker, including the `Super+Alt+Space` system menu, uses the same panel: [home/noctalia.nix](home/noctalia.nix).
+- **AI runs on the laptop first.** Ollama on the integrated GPU, offline push-to-talk dictation, and a `quick-ask` popup that hands off to Claude in one keystroke: [home/ai.nix](home/ai.nix).
+- **Locked down by default, even in public.** Unknown USB devices are blocked, firewall ports open only on Tailscale or while the app runs, and canary tripwires randomize their secrets on the device so this public repo doesn't reveal them: [modules/canary.nix](modules/canary.nix).
+- **Toolchains belong to projects.** Each project carries a dev shell that direnv loads on `cd`; `mise` is only the global fallback: [templates/](templates/).
 
 ## Features
 
-- **Desktop:** niri + Umbriel compositors, Noctalia v5 bar, launcher, lock screen, and greeter, with Nix-pinned read-only plugins ([home/niri.nix](home/niri.nix), [home/umbriel.nix](home/umbriel.nix), [home/noctalia.nix](home/noctalia.nix)).
-- **Power:** screensaver, lock, screen-off, and suspend-then-hibernate timings that change between AC and battery, an 80% charge cap, and `keepawake` for long jobs ([home/noctalia.nix](home/noctalia.nix), [profiles/desktop/boot-power.nix](profiles/desktop/boot-power.nix), [hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix)).
-- **Local AI:** Ollama on the iGPU with models pulled declaratively, offline Parakeet push-to-talk dictation, and a `quick-ask` popup ([profiles/desktop/ollama.nix](profiles/desktop/ollama.nix), [home/ai.nix](home/ai.nix)).
-- **Backups:** restic every hour to a USB drive and daily over Tailscale SFTP to the Pi, with a Noctalia bar widget ([profiles/desktop/backup.nix](profiles/desktop/backup.nix), [backup.md](backup.md)).
-- **Hardening:** USBGuard default-block allowlist, kernel sysctl baseline, scoped firewall ports, a sandboxed dictation hotkey relay ([hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix), [profiles/base.nix](profiles/base.nix), [profiles/desktop/audio-network.nix](profiles/desktop/audio-network.nix), [modules/voxtype-hotkey.nix](modules/voxtype-hotkey.nix)).
-- **Tested modules:** NixOS VM tests for `canary`, `outpost`, and `impermanence` run in `nix flake check` ([tests/](tests/)).
+- **Web apps as apps:** each site gets its own window and launcher entry, and a second launch focuses the open window ([home/webapps.nix](home/webapps.nix)).
+- **A screensaver again:** animated spy-movie quotes in a fullscreen terminal. Dismiss within 5 seconds to return to the desktop; after that it locks ([home/screensaver.nix](home/screensaver.nix)).
+- **Sleep that knows the power cord:** on battery it locks, blanks, and hibernates; on AC it locks and blanks but stays up for long jobs. `keepawake` covers the rest ([home/noctalia.nix](home/noctalia.nix), [profiles/desktop/boot-power.nix](profiles/desktop/boot-power.nix)).
+- **Backups nobody has to remember:** restic every hour to a USB drive and daily over Tailscale, with a bar widget and a "back up now" button ([profiles/desktop/backup.nix](profiles/desktop/backup.nix), [backup.md](backup.md)).
+- **Updates you can read:** `os-update` bumps every input on a branch, builds it, shows the package diff, and opens a PR. Nothing activates until you say so ([home/scripts.nix](home/scripts.nix)).
+- **CI that boots VMs:** every PR formats, lints, evaluates every host, and boots NixOS VMs for the reusable modules ([tests/](tests/)).
 
 <details>
 <summary>More screenshots</summary>
@@ -65,6 +64,13 @@ The last command prints the devShell's Python version (`Python 3.14.11` at the t
 In the table, `nixos-setup` is this repo added as a flake input (`inputs.nixos-setup.url = "github:sroberts/nixos-setup";`). `services.outpost.user` and `services.canary.user` default to `sroberts`, so set them to your own user.
 
 To run the whole thing on your own hardware, fork it and follow [INSTALL.md](INSTALL.md) (Framework 13) or [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md) (Pi 4). Then run `nix run .#new-host -- --profile desktop <hostname>` on the new machine ([hosts/README.md](hosts/README.md)).
+
+## Runs on
+
+The same flake manages every machine I run. Hosts are auto-discovered from `hosts/` across `x86_64-linux` and `aarch64-linux`, and every input follows one nixpkgs so nothing skews.
+
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`): Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri and Umbriel side by side with the Noctalia v5 shell, on an encrypted disk with hibernation-capable swap. See [INSTALL.md](INSTALL.md).
+- **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`): headless Raspberry Pi 4 running [Outpost](https://github.com/sroberts/outpost) ([modules/outpost.nix](modules/outpost.nix)) for self-hosted services behind Tailscale and Outpost's login gateway. See [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md).
 
 ## Where to start
 
