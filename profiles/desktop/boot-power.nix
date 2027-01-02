@@ -81,6 +81,15 @@
     rulesProvider = pkgs.ananicy-rules-cachyos;
   };
 
+  # eBPF sched_ext desktop CPU scheduler (#288): mainline on kernel 6.18 LTS
+  # (CONFIG_SCHED_CLASS_EXT=y). `scx_bpfland` prioritizes interactive Wayland,
+  # audio, and terminal threads over heavy Nix/Rust/LLM background loads while
+  # respecting ananicy-cpp nice values (and avoids `scx_lavd` RCU stalls).
+  services.scx-loader = {
+    enable = true;
+    config.default_sched = lib.mkDefault "scx_bpfland";
+  };
+
   # Kernel selection is host-specific (e.g. hosts/sjr-fw13 pins 6.18 LTS for
   # AMD S4 hibernation stability and patches framework-laptop-kmod).
 
