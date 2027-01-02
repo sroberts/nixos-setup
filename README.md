@@ -20,14 +20,46 @@ A modern Linux desktop is hundreds of small decisions, usually made one at a tim
 - **Locked down by default, even in public.** Unknown USB devices are blocked, firewall ports open only on Tailscale or while the app runs, and canary tripwires randomize their secrets on the device so this public repo doesn't reveal them: [modules/canary.nix](modules/canary.nix).
 - **Toolchains belong to projects.** Each project carries a dev shell that direnv loads on `cd`; `mise` is only the global fallback: [templates/](templates/).
 
-## Features
+## The stack, and why
 
-- **Web apps as apps:** each site gets its own window and launcher entry, and a second launch focuses the open window ([home/webapps.nix](home/webapps.nix)).
-- **A screensaver again:** animated spy-movie quotes in a fullscreen terminal. Dismiss within 5 seconds to return to the desktop; after that it locks ([home/screensaver.nix](home/screensaver.nix)).
-- **Sleep that knows the power cord:** on battery it locks, blanks, and hibernates; on AC it locks and blanks but stays up for long jobs. `keepawake` covers the rest ([home/noctalia.nix](home/noctalia.nix), [profiles/desktop/boot-power.nix](profiles/desktop/boot-power.nix)).
-- **Backups nobody has to remember:** restic every hour to a USB drive and daily over Tailscale, with a bar widget and a "back up now" button ([profiles/desktop/backup.nix](profiles/desktop/backup.nix), [backup.md](backup.md)).
-- **Updates you can read:** `os-update` bumps every input on a branch, builds it, shows the package diff, and opens a PR. Nothing activates until you say so ([home/scripts.nix](home/scripts.nix)).
-- **CI that boots VMs:** every PR formats, lints, evaluates every host, and boots NixOS VMs for the reusable modules ([tests/](tests/)).
+Several of these were picked after the obvious choice broke; the comment next to each one in the repo says what went wrong.
+
+| Layer | Choice | Why |
+|---|---|---|
+| Base | NixOS unstable, one flake, one nixpkgs | Every input follows the same nixpkgs. niri comes from niri-nix because the old niri-flake pin skewed glibc against mesa and black-screened the login ([flake.nix](flake.nix)). |
+| Kernel | 6.18 LTS, pinned | 7.3.0 froze on hibernate entry. Any kernel move gets a manual hibernate test ([hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix)). |
+| Compositor | niri + Umbriel, side by side | Two scrolling tilers, picked per session at the greeter. Every helper script detects which one is running ([home/scripts.nix](home/scripts.nix)). |
+| Shell | Noctalia v5, as a systemd user unit | Not a compositor autostart: a rebuild used to leave the old bar running next to the new one ([home/noctalia.nix](home/noctalia.nix)). |
+| Menus | `noctalia dmenu` | No rofi, wofi, or fuzzel. One themed panel for every picker. |
+| Lock | Noctalia's lock, called directly | The shell ignores logind's lock signal, so `loginctl lock-session` would do nothing. Lid close, idle, and the screensaver all call `noctalia msg session lock`. |
+| Idle | Noctalia idle manager + power hooks | Timings are rewritten when the charger goes in or out. On AC it never sleeps, but still locks and blanks. |
+| Keep-awake | logind sleep inhibitor | Deliberately not the shell's caffeine mode, which also blocks the lock screen. |
+| Power | power-profiles-daemon, not TLP | power-saver on battery, balanced on AC, a manual performance pick left alone. Charging stops at 80%. |
+| Capture | Noctalia annotate + gpu-screen-recorder | Region shots open in the shell's editor; recording is a pinned plugin. No satty, grim, or wf-recorder. |
+| Dictation | voxtype + Parakeet TDT 0.6b, on CPU | Replaced Whisper, which returned empty transcripts on long clips. The model is pinned in the Nix store ([pkgs/voxtype-parakeet-model.nix](pkgs/voxtype-parakeet-model.nix)). |
+| Local LLMs | Ollama on ROCm | The Radeon 840M (`gfx1152`) runs as `gfx1150`. Models are listed in config and pulled on first start ([profiles/desktop/ollama.nix](profiles/desktop/ollama.nix)). |
+| Apps | Ghostty, Luciole, Chromium `--app` | Web apps are declared, not installed from the browser, so there are no duplicate launchers ([home/webapps.nix](home/webapps.nix)). |
+| Backups | restic: hourly USB, daily over Tailscale | The repo password lives on the machine, outside Nix, because this repo is public ([backup.md](backup.md)). |
+| Secrets | On the machine or in 1Password | Never in git. LUKS UUIDs and public keys are identifiers and are committed on purpose. |
+| Updates | `os-update` + a weekly CI PR | Nothing activates on its own. Every bump is a branch, a build, a package diff, and a PR. |
+
+## Built here
+
+Where nothing off the shelf fit, the repo has its own tool, declared in Nix with pinned dependencies ([home/scripts.nix](home/scripts.nix) unless noted).
+
+| Tool | Key | What it does |
+|---|---|---|
+| `launch-or-focus` | `Super+Shift+B/O/S/G/M/N/A/C` | Focus an app if it's open, cycle its windows on repeat presses, launch it if not. Matches Electron apps under both Wayland and XWayland names. |
+| `system-menu` | `Super+Alt+Space` | Lock, keybinds, power profile, keep-awake, back up now, suspend, log out, reboot. Nothing needs sudo. |
+| `webapp-launch` | `Super+Alt+W` | Each declared site in its own app window; a second launch focuses the open one ([home/webapps.nix](home/webapps.nix)). |
+| `quick-ask` | `Super+Alt+A` | A floating prompt answered by the local model, with one key to hand off to Claude or the clipboard. |
+| Dictation relay | hold Right Ctrl | A sandboxed system service reads only Right Ctrl, so your user and any AI agent running as you can't read raw keystrokes. `Super+Alt+V` dictates a cleaned-up prompt ([modules/voxtype-hotkey.nix](modules/voxtype-hotkey.nix)). |
+| `screensaver` | 5 min idle | A spy-movie quote animated fullscreen on every screen. Input within 5 seconds returns to the desktop; after that every exit locks ([home/screensaver.nix](home/screensaver.nix)). |
+| `keepawake` | `Super+Alt+I` | Holds off sleep and lid-suspend while the screen still locks. |
+| `usbguard-menu` | `Super+Alt+U` | Notifies on blocked devices, allows one for the session, or copies a serial-free rule to commit. |
+| Backup status | bar widget | A Noctalia plugin written for this repo: snapshot age, free space, next run, "back up now", logs ([assets/noctalia-plugins/backup-status/](assets/noctalia-plugins/backup-status/)). |
+| Canary tripwires | `sudo canary-setup` | Honeyfiles, fake cloud keys, and login tripwires, randomized on the device ([modules/canary.nix](modules/canary.nix)). |
+| `os-update` / `os-diff` | CLI | Update inputs in a throwaway worktree, build, diff the packages, open a PR; show what any past rebuild changed. |
 
 <details>
 <summary>More screenshots</summary>
