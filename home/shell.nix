@@ -189,7 +189,7 @@
   # Noctalia injects it; defining it too would make a duplicate TOML table.
   programs.starship.enable = true;
 
-  # ghostty — primary terminal (see niri binds + home.sessionVariables.TERMINAL).
+  # ghostty — primary terminal (see Umbriel binds + home.sessionVariables.TERMINAL).
   # Noctalia owns the theme now (issue #62): the `ghostty` builtin template
   # renders the colors to ~/.config/ghostty/themes/noctalia, and its apply.sh
   # no-ops on THIS config the moment it sees `theme = noctalia` already set —

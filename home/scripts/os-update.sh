@@ -140,7 +140,7 @@ limit=50000
   echo "## Live test"
   echo
   echo "- [ ] \`git switch $branch && sudo nixos-rebuild switch --flake .#$host\`"
-  echo "- [ ] Desktop comes back: niri, Noctalia bar, lock (Super+Alt+L) and unlock"
+  echo "- [ ] Desktop comes back: Umbriel, Noctalia bar, lock (Super+Alt+L) and unlock"
   echo "- [ ] If the kernel moved: suspend, wait out HibernateDelaySec, confirm a clean resume"
   echo "- [ ] \`gh pr merge --merge\`"
 } >"$tmp/pr.md"

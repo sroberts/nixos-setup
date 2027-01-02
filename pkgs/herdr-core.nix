@@ -5,12 +5,8 @@
 }:
 let
   # ── herdr.dev desktop app ───────────────────────────────────────
-  # The GUI sibling of the `herdr` TUI already installed below (inputs.herdr,
-  # herdrdev/herdr — the site calls it "the original terminal version"; the
-  # old ogulcancelik/herdr URL now redirects to the herdrdev org). Two
-  # separate programs, deliberately both installed:
+  # Two companion packages:
   #
-  #   herdr        the TUI runtime           herdrdev/herdr      v0.9.5
   #   herdr-app    the desktop frontend      herdrdev/herdr-app  v0.1.12
   #   herdr-core   the agent/terminal server herdrdev/herdr-core v0.1.17
   #

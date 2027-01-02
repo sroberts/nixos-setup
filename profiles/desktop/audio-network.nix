@@ -12,6 +12,10 @@
     pulse.enable = true;
     wireplumber.enable = true;
   };
+  # NixOS's graphical-desktop module enables speech-dispatcher by default,
+  # pulling ~1.4 GiB (including 645 MiB of mbrola-voices) and an idle user
+  # daemon. Disable unless TTS / screen-reader support is needed.
+  services.speechd.enable = false;
 
   ############################################################
   # Networking, Bluetooth, LocalSend

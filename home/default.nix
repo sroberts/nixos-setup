@@ -44,8 +44,7 @@
   #
   # The handler is open-link.desktop (xdg.desktopEntries), not
   # chromium-browser.desktop directly: it opens the URL in the same Chromium
-  # and then focuses that window, which niri otherwise never does for a link
-  # handed to an already-running Chromium (`openLink` in the let block).
+  # and then focuses that window via `launch-or-focus` (`openLink` in home/scripts.nix).
   xdg.mimeApps = {
     enable = true;
     defaultApplications = {

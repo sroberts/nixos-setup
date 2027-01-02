@@ -76,7 +76,7 @@
     "flakes"
   ];
   # Default download buffer is 1 MiB, which fills constantly on big builds
-  # (first install, niri/noctalia/claude-code together). 256 MiB silences the
+  # (first install, umbriel/noctalia/claude-code together). 256 MiB silences the
   # "download buffer is full" warnings without meaningful memory cost.
   nix.settings.download-buffer-size = 256 * 1024 * 1024;
   # Weekly GC keeps /nix/store bounded; the 30-day window preserves enough
@@ -105,7 +105,7 @@
     enable = true;
     flake = "${config.users.users.sroberts.home}/nixos-setup";
   };
-  nixpkgs.config.allowUnfree = true; # lmstudio, typora, 1password, spotify
+  nixpkgs.config.allowUnfree = true; # typora, 1password, spotify, slack, discord, zoom
   system.stateVersion = lib.mkDefault "26.05";
 
   ############################################################
