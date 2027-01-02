@@ -162,6 +162,13 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    # nix-topology — generates SVG fleet/network diagrams directly from
+    # nixosConfigurations (`nix build .#topology`; #296).
+    nix-topology = {
+      url = "github:oddlama/nix-topology";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
@@ -183,6 +190,7 @@
       home-manager,
       treefmt-nix,
       deploy-rs,
+      nix-topology,
       ...
     }@inputs:
     let
@@ -233,6 +241,7 @@
           specialArgs = { inherit inputs; };
           modules = [
             { nixpkgs.overlays = [ self.overlays.default ]; }
+            nix-topology.nixosModules.default
             ./profiles/base.nix
             ./hosts/${hostname}
 
@@ -257,10 +266,23 @@
         let
           pkgs = import nixpkgs {
             inherit system;
-            overlays = [ self.overlays.default ];
+            overlays = [
+              self.overlays.default
+              nix-topology.overlays.default
+            ];
+          };
+          topology = import nix-topology {
+            inherit pkgs;
+            modules = [
+              ./topology.nix
+              { inherit (self) nixosConfigurations; }
+            ];
           };
         in
-        lib.genAttrs pkgNames (name: pkgs.${name})
+        (lib.genAttrs pkgNames (name: pkgs.${name}))
+        // {
+          topology = topology.config.output;
+        }
       );
 
       nixosConfigurations = lib.genAttrs hostNames mkHost;
