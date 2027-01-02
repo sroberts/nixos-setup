@@ -1,25 +1,18 @@
 ## Summary
 
-<!-- One paragraph: what changed and why. -->
+<!-- What changed and why, in one paragraph. Link the issue if there is one. -->
 
 ## Test plan
 
-- [ ] Unit tests cover the change
-- [ ] Lint and type-check pass
-- [ ] Manual smoke check (if UI / behavior changed)
+- [ ] `nix fmt` leaves no diff
+- [ ] `nix flake check` passes (formatting + VM tests)
+- [ ] Every affected host evaluates (`nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`)
+- [ ] Activated on the real machine (`nh os switch`), and the changed behavior works
+- [ ] Kernel or sleep change: `systemctl hibernate` and suspend-then-hibernate tested
 - [ ] `CHANGELOG.md` updated
-- [ ] Docs updated (if a public surface changed)
-- [ ] No unrelated formatting churn in the diff
+- [ ] `CLAUDE.md` / `README.md` / `INSTALL.md` updated if an option, component, or command changed
+- [ ] No secrets, no unrelated formatting churn
 
 ## Risks / rollback
 
-<!-- What could go wrong; how to revert if it does. -->
-
-
-<!-- plumbline: appended block -->
-
-## Additional checks
-
-- [ ] Lint and type-check pass
-- [ ] Manual smoke check
-- [ ] Docs updated
+<!-- What could go wrong, and how to revert (`sudo nixos-rebuild --rollback switch` + `git revert`). -->

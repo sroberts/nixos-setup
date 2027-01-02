@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Antigravity, Codex, etc.; `AGENTS.md` s
 
 ## What this repo is
 
-A personal NixOS flake managing every machine the owner runs. It is the **source of truth** for each system — the running machine is a function of these files. The layout is multi-host and multi-architecture (`x86_64-linux` and `aarch64-linux`): each machine is a directory under `hosts/`, layered on top of reusable role profiles under `profiles/`, and `flake.nix` discovers them automatically.
+Quartermaster (`sroberts/quartermaster`, renamed from `nixos-setup`) is a personal NixOS flake managing every machine the owner runs. The local clone still lives at `~/nixos-setup`: `NH_FLAKE`, the `nix flake init -t ~/nixos-setup#…` templates, `os-update` and the system menu's "Open nixos-setup" all point there, so don't rename the directory piecemeal. It is the **source of truth** for each system — the running machine is a function of these files. The layout is multi-host and multi-architecture (`x86_64-linux` and `aarch64-linux`): each machine is a directory under `hosts/`, layered on top of reusable role profiles under `profiles/`, and `flake.nix` discovers them automatically.
 
 Current hosts:
 - **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / AI 300 series, Radeon 840M iGPU) laptop running Umbriel + Noctalia v5 on an encrypted disk with hibernation-capable swap.
@@ -223,4 +223,5 @@ Ollama models are **not** on that list: `services.ollama.loadModels` in `profile
 - **`secure-boot.md`** — lanzaboote enrollment runbook (hardware-agnostic for the `sbctl` steps; Framework-specific BIOS quirks flagged inline), including optional TPM2 LUKS auto-unlock and recovery from a bricked boot.
 - **`backup.md`** — Backup runbook for the restic-to-USB-drive setup configured in `profiles/desktop.nix`: running a backup on demand, verifying one landed, browsing snapshots as directories (`restic mount`), restoring a single file or the whole home, preparing a replacement drive, and troubleshooting. Note the two things Nix does not own here — a labelled physical drive and the password at `/etc/restic/home-password`, which is the only key to the repo.
 - **`canary.md`** — Canarytokens host-defense runbook for `modules/canary.nix`: minting tokens at `canarytokens.org/nest/`, running `sudo canary-setup`, verifying with `sudo canary-status` / `sudo canary-test`, rotating tokens, and keeping manage URLs strictly in 1Password.
-- **`CONTRIBUTING.md`** — Branch/PR workflow and the per-merge checks. Every change goes through a feature branch and a PR; the repo blocks squash and rebase merges, so use `gh pr merge --merge`.
+- **`SECURITY.md`** / **`LICENSE`** — Private vulnerability reporting policy; MIT license for the code (wallpapers and `assets/face.jpg` excluded, see `README.md`).
+- **`CONTRIBUTING.md`** — Outside-contribution policy, branch/PR workflow, and the per-merge checks. Every change goes through a feature branch and a PR; the repo blocks squash and rebase merges, so use `gh pr merge --merge`.

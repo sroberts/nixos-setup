@@ -63,7 +63,7 @@ For a new x86_64 desktop/laptop or generic server:
 2. **Clone this repo and make it the live config:**
    ```bash
    nix-env -iA nixos.git
-   git clone https://github.com/sroberts/nixos-setup.git ~/nixos-setup
+   git clone https://github.com/sroberts/quartermaster.git ~/nixos-setup
    sudo rm -rf /etc/nixos && sudo ln -s ~/nixos-setup /etc/nixos
    ```
 3. **Scaffold the host directory** (copies this machine's generated hardware

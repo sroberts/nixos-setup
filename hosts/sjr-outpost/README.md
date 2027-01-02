@@ -49,11 +49,11 @@ IP on the router and SSH in as root (`ssh root@<ip>`), then:
 ```bash
 # Clone straight to sroberts's home so the checkout never needs moving
 mkdir -p /home/sroberts
-nix-shell -p git --run 'git clone https://github.com/sroberts/nixos-setup.git /home/sroberts/nixos-setup'
-rm -rf /etc/nixos && ln -s /home/sroberts/nixos-setup /etc/nixos
+nix-shell -p git --run 'git clone https://github.com/sroberts/quartermaster.git /home/sroberts/quartermaster'
+rm -rf /etc/nixos && ln -s /home/sroberts/quartermaster /etc/nixos
 
 # Switch to sjr-outpost (uses binary-cached mainline 6.18 LTS kernel — no kernel compile)
-nixos-rebuild switch --flake /home/sroberts/nixos-setup#sjr-outpost
+nixos-rebuild switch --flake /home/sroberts/quartermaster#sjr-outpost
 ```
 
 > [!IMPORTANT]
