@@ -2,7 +2,7 @@
 
 A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
 
-Daily-driven · niri + Umbriel · Noctalia v5 · NixOS unstable · MIT
+Daily-driven · Umbriel · Noctalia v5 · NixOS unstable · MIT
 
 ![Umbriel scrolling workspace with translucent Ghostty, Neovim, and btop](assets/screenshots/workspace.webp)
 *Tiled Ghostty (`0.92` opacity) with Umbriel blur, 10 px rounded corners, and Material You theming (`nvim` + `btop`): [home/umbriel.nix](home/umbriel.nix), [home/noctalia.nix](home/noctalia.nix), [home/shell.nix](home/shell.nix)*
@@ -14,7 +14,7 @@ Every choice is already made: the compositor, the shell, the keybinds, the idle 
 A modern Linux desktop is hundreds of small decisions, usually made one at a time in dotfiles that drift until nobody remembers why. This repo makes them once, in code. The opinions:
 
 - **Declared, or it doesn't exist.** No hand-edited config files and no `curl | sh` installers. What Nix can't own, like sign-ins and firmware updates, lands in a generated `~/TODO.md`: [home/activation.nix](home/activation.nix).
-- **Keyboard first, windows on a scrolling strip.** niri and Umbriel run side by side. `Super+Shift+<letter>` focuses an app if it's open and launches it if not, and every bind has a title in the `Super+Shift+/` overlay: [home/niri.nix](home/niri.nix), [home/umbriel.nix](home/umbriel.nix).
+- **Keyboard first, windows on a scrolling strip.** Umbriel lays windows out on a scrolling strip. `Super+Shift+<letter>` focuses an app if it's open and launches it if not, and every bind has a title in the `Super+Shift+/` overlay: [home/umbriel.nix](home/umbriel.nix), [home/umbriel.nix](home/umbriel.nix).
 - **One shell for everything.** Noctalia draws the bar, launcher, menus, notifications, lock screen, and greeter, themed from the wallpaper. Every picker, including the `Super+Alt+Space` system menu, uses the same panel: [home/noctalia.nix](home/noctalia.nix).
 - **AI runs on the laptop first.** Ollama on the integrated GPU, offline push-to-talk dictation, and a `quick-ask` popup that hands off to Claude in one keystroke: [home/ai.nix](home/ai.nix).
 - **Locked down by default, even in public.** Unknown USB devices are blocked, firewall ports open only on Tailscale or while the app runs, and canary tripwires randomize their secrets on the device so this public repo doesn't reveal them: [modules/canary.nix](modules/canary.nix).
@@ -26,9 +26,9 @@ Several of these were picked after the obvious choice broke; the comment next to
 
 | Layer | Choice | Why |
 |---|---|---|
-| Base | NixOS unstable, one flake, one nixpkgs | Every input follows the same nixpkgs. niri comes from niri-nix because the old niri-flake pin skewed glibc against mesa and black-screened the login ([flake.nix](flake.nix)). |
+| Base | NixOS unstable, one flake, one nixpkgs | Every input follows the same nixpkgs, so the compositor, mesa, and glibc always come from one set. A skew between them once black-screened the login ([flake.nix](flake.nix)). |
 | Kernel | 6.18 LTS, pinned | 7.3.0 froze on hibernate entry. Any kernel move gets a manual hibernate test ([hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix)). |
-| Compositor | niri + Umbriel, side by side | Two scrolling tilers, picked per session at the greeter. Every helper script detects which one is running ([home/scripts.nix](home/scripts.nix)). |
+| Compositor | Umbriel | A scrolling tiler from the same ecosystem as the shell, with its config checked at build time ([home/umbriel.nix](home/umbriel.nix)). niri stays installed as a fallback while Umbriel is in development: pick it at the greeter, and the helper scripts detect which one is running ([home/niri.nix](home/niri.nix)). |
 | Shell | Noctalia v5, as a systemd user unit | Not a compositor autostart: a rebuild used to leave the old bar running next to the new one ([home/noctalia.nix](home/noctalia.nix)). |
 | Menus | `noctalia dmenu` | No rofi, wofi, or fuzzel. One themed panel for every picker. |
 | Lock | Noctalia's lock, called directly | The shell ignores logind's lock signal, so `loginctl lock-session` would do nothing. Lid close, idle, and the screensaver all call `noctalia msg session lock`. |
@@ -101,7 +101,7 @@ To run the whole thing on your own hardware, fork it and follow [INSTALL.md](INS
 
 The same flake manages every machine I run. Hosts are auto-discovered from `hosts/` across `x86_64-linux` and `aarch64-linux`, and every input follows one nixpkgs so nothing skews.
 
-- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`): Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri and Umbriel side by side with the Noctalia v5 shell, on an encrypted disk with hibernation-capable swap. See [INSTALL.md](INSTALL.md).
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`): Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running Umbriel with the Noctalia v5 shell, on an encrypted disk with hibernation-capable swap. See [INSTALL.md](INSTALL.md).
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`): headless Raspberry Pi 4 running [Outpost](https://github.com/sroberts/outpost) ([modules/outpost.nix](modules/outpost.nix)) for self-hosted services behind Tailscale and Outpost's login gateway. See [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md).
 
 ## Where to start
