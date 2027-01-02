@@ -40,6 +40,8 @@
     <div class="hero-text">
       <p class="meta">NixOS unstable · niri + Umbriel · Noctalia v5 · MIT</p>
       <h1 id="pitch">An opinionated, reproducible Linux desktop, declared in one NixOS flake</h1>
+    </div>
+    <div class="hero-side">
       <p class="lede">Every choice is already made, from the compositor to the firewall, and each one sits next to a comment that says why. Wipe the disk, clone the repo, rebuild, and the same machine comes back.</p>
       <div class="actions">
         <a class="btn btn-primary" href="https://github.com/sroberts/nixos-setup">View on GitHub</a>
@@ -47,7 +49,20 @@
       </div>
     </div>
 
-    <figure class="term" aria-label="Excerpt of home/noctalia.nix: the idle behaviors and the comments explaining them">
+
+  </section>
+
+  <figure class="result wrap">
+    <img src="assets/workspace.webp" width="2558" height="1439" fetchpriority="high" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
+    <figcaption>Umbriel workspace: Ghostty at 0.92 opacity, blur, colors taken from the wallpaper</figcaption>
+  </figure>
+
+  <section class="sec wrap" aria-labelledby="problem">
+    <div class="rail"><h2 id="problem">The problem</h2></div>
+    <div class="body">
+      <p class="prose">A modern Linux desktop is hundreds of small decisions: which tiler, which bar, which launcher, how it locks, when it sleeps, where the backups go, what the firewall allows. Most setups make them one at a time, in dotfiles and hand-edited files that drift until nobody remembers why. This repo makes them once, in code, and keeps the reasoning with them.</p>
+    <figure class="term-fig">
+      <div class="term">
       <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">home/noctalia.nix</span><span class="term-meta">nix</span></div>
 <pre class="code"><code><span class="l"><b>455</b><span class="c"># Idle escalation, native to Noctalia's idle manager. Named behaviors</span></span>
 <span class="l"><b>456</b><span class="c"># under [idle.behavior.*]: a 10-min lock, then suspend-then-hibernate at</span></span>
@@ -75,18 +90,9 @@
 <span class="l"><b>525</b>    <span class="k">enabled</span> = <span class="n">true</span>;</span>
 <span class="l"><b>526</b>  };</span>
 <span class="l"><b>527</b>};</span></code></pre>
+      </div>
+      <figcaption>The idle block in <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/noctalia.nix#L455-L527">home/noctalia.nix</a>, unedited except for folds: every setting carries the reason it is set that way</figcaption>
     </figure>
-  </section>
-
-  <figure class="result wrap">
-    <img src="assets/workspace.webp" width="2558" height="1439" fetchpriority="high" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
-    <figcaption>The desktop those files build: Umbriel, Ghostty at 0.92 opacity, colors taken from the wallpaper</figcaption>
-  </figure>
-
-  <section class="sec wrap" aria-labelledby="problem">
-    <div class="rail"><h2 id="problem">The problem</h2></div>
-    <div class="body">
-      <p class="prose">A modern Linux desktop is hundreds of small decisions: which tiler, which bar, which launcher, how it locks, when it sleeps, where the backups go, what the firewall allows. Most setups make them one at a time, in dotfiles and hand-edited files that drift until nobody remembers why. This repo makes them once, in code, and keeps the reasoning with them.</p>
     </div>
   </section>
 

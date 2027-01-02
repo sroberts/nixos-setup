@@ -57,7 +57,7 @@ kbd {
   border-radius: 4px; padding: 0 6px; white-space: nowrap;
 }
 
-.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
 
 /* nav */
 .nav-in { height: 64px; display: flex; align-items: center; gap: 32px; }
@@ -81,14 +81,14 @@ kbd {
 
 /* hero */
 .hero {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 56px; align-items: center;
-  padding-top: 64px; padding-bottom: 64px;
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 64px; align-items: end;
+  padding-top: 96px; padding-bottom: 48px;
 }
 .meta { font: 400 12px/16px var(--mono); color: var(--text-3); }
 h1 {
-  margin-top: 20px; font: 500 48px/1.06 var(--sans); letter-spacing: -0.03em; text-wrap: balance;
+  margin-top: 20px; font: 500 56px/1.04 var(--sans); letter-spacing: -0.03em; text-wrap: balance;
 }
-.lede { margin-top: 24px; font-size: 18px; line-height: 28px; color: var(--text-2); max-width: 36rem; }
+.lede { font-size: 18px; line-height: 28px; color: var(--text-2); max-width: 36rem; }
 .actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
 
 /* the moment: a real excerpt of the config */
@@ -116,6 +116,7 @@ pre.code .s { color: #b8bcc4; }
 pre.code .n { color: #ededed; }
 
 .result { padding-bottom: 32px; }
+.term-fig .path { font-size: inherit; line-height: inherit; }
 .result img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
 figcaption { margin-top: 12px; font-size: 14px; line-height: 20px; color: var(--text-3); }
 
@@ -202,17 +203,18 @@ footer a { color: var(--text-2); }
 
 /* one entrance, for the hero only */
 @media (prefers-reduced-motion: no-preference) {
-  .hero-text, .term { animation: rise 400ms var(--ease) both; }
-  .term { animation-delay: 60ms; }
+  .hero-text, .hero-side, .result { animation: rise 400ms var(--ease) both; }
+  .hero-side { animation-delay: 60ms; }
+  .result { animation-delay: 120ms; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
 
 @media (max-width: 960px) {
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 48px; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 48px; align-items: start; }
   .sec { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 48px; padding-bottom: 48px; }
 }
 @media (max-width: 720px) {
-  .wrap { padding: 0 20px; }
+  .wrap { padding-left: 20px; padding-right: 20px; }
   .sec::before { left: 20px; right: 20px; }
   .nav nav { display: none; }
   .nav-in { justify-content: space-between; }
