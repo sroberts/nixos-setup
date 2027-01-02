@@ -557,23 +557,20 @@
   #     A `keepawake` sleep inhibitor (let block; Mod+Alt+I) makes logind
   #     refuse this step on battery too, without touching lock/screen-off.
   #
-  # swayidle is kept for the ONE thing a Noctalia idle command can't do: lock
-  # before a sleep Noctalia didn't initiate — namely a lid close on battery
-  # (logind's HandleLidSwitch). A lid close on AC causes no sleep at all, so
-  # that case is covered by niri's switch-events.lid-close bind instead. Its before-sleep hook holds a logind sleep inhibitor and
-  # raises Noctalia's lock via IPC ahead of ANY suspend/hibernate, so the
-  # screen is never left unlocked on resume. No timeouts here — they live in
-  # Noctalia.
+  # swayidle is kept for what a Noctalia idle command can't do: lock the screen
+  # and scrub cached session secrets (SSH agent keys + Wayland clipboard via
+  # `lock-secrets`, #291) ahead of ANY suspend/hibernate — including lid close
+  # on battery (logind's HandleLidSwitch). A lid close on AC causes no sleep at
+  # all, so that case is covered by Umbriel's lid-close bind instead. Its
+  # before-sleep hook holds a real logind sleep delay inhibitor so the lock and
+  # secret scrub finish before the kernel enters sleep.
   #
-  # The before-sleep command resolves noctalia by absolute store path:
-  # swayidle.service runs under user@.service's app.slice with a minimal PATH
-  # that does NOT inherit the niri/login-shell PATH where `programs.noctalia`
-  # puts the binary. Bare `noctalia` would fail with `command not
-  # found`, which is exactly what lid close did before this fix.
+  # Commands resolve by absolute store path because swayidle.service runs under
+  # user@.service's app.slice with a minimal PATH.
   services.swayidle = {
     enable = true;
     events = {
-      before-sleep = "${config.programs.noctalia.package}/bin/noctalia msg session lock";
+      before-sleep = "${config.programs.noctalia.package}/bin/noctalia msg session lock; ${config.my.scripts.lockSecrets}/bin/lock-secrets";
     };
   };
 

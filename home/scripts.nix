@@ -252,6 +252,19 @@ let
     ];
     text = builtins.readFile ./scripts/screen-ocr.sh;
   };
+
+  # Scrub cached session secrets before suspend/hibernate (#291) or on demand
+  # (`lock-secrets --all` also locks the GNOME login keyring).
+  lockSecrets = pkgs.writeShellApplication {
+    name = "lock-secrets";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      pkgs.openssh
+      pkgs.libsecret
+      pkgs.wl-clipboard
+    ];
+    text = builtins.readFile ./scripts/lock-secrets.sh;
+  };
 in
 {
   my.scripts = {
@@ -274,6 +287,7 @@ in
       usbguardNotify
       usbguardMenu
       screenOcr
+      lockSecrets
       ;
   };
 
