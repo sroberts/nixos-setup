@@ -1,6 +1,6 @@
 # nixos-setup
 
-An opinionated, reproducible Linux desktop, declared in one NixOS flake.
+A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
 
 Daily-driven · niri + Umbriel · Noctalia v5 · NixOS unstable · MIT
 
