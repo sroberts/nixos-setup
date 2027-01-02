@@ -438,6 +438,8 @@
       - [ ] Test a restore once, while everything still works: recover a file to
             /tmp and diff it (see backup.md). A backup you've never restored
             from is a hypothesis, not a backup.
+      - [ ] Enroll YubiKey for `sudo`/`su`/`polkit-1` U2F fallback (inert until enrolled):
+            `pamu2fcfg -o pam://sjr-fw13 | sudo tee /etc/u2f_mappings >/dev/null && sudo chmod 0644 /etc/u2f_mappings`
       - [ ] Seed Canarytokens host defense (see canary.md): mint per-host tokens
             at https://canarytokens.org/nest/ (Microsoft Word, Microsoft Excel,
             Acrobat PDF, MCP Configuration, AWS Keys for randomized backup env

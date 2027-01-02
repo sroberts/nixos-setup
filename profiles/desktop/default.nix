@@ -11,6 +11,7 @@
     ./greeter.nix
     ./ollama.nix
     ./apps.nix
+    ./security.nix
     ../../modules/voxtype-hotkey.nix
   ];
 
