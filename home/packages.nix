@@ -85,7 +85,7 @@
     jsongrep # binary is `jg`; replaces manual pipx install (#225)
     playdate-sdk # PlaydateSimulator + pdc + pdutil; replaces manual download (#225)
 
-    # Wayland / niri ergonomics
+    # Wayland / Umbriel ergonomics
     wl-clipboard
     # macOS-style aliases for wl-copy / wl-paste so muscle memory works:
     # `echo foo | pbcopy`, `pbpaste`. pbcopy is a bare wl-copy symlink;
@@ -97,7 +97,6 @@
     brightnessctl
     playerctl
     cava
-    xwayland-satellite
 
     # Provides `gsettings` for Noctalia v5's builtin gtk/apply.sh hook to push
     # gtk-theme (adw-gtk3 / adw-gtk3-dark) into org.gnome.desktop.interface.
@@ -108,7 +107,7 @@
     #
     # Wrapped so a bare `claude` (no args) starts with Remote Control enabled —
     # this is a PATH-level wrapper, not a shell alias, so it also covers
-    # non-interactive starts (niri/launcher spawns, scripts), which an alias
+    # non-interactive starts (Umbriel/launcher spawns, scripts), which an alias
     # misses. The flag is added ONLY when there are no args: `--remote-control`
     # takes an optional [name], so prepending it unconditionally would make
     # `claude update` / `claude -p …` / `claude --resume` misparse their first
@@ -142,14 +141,8 @@
     # wired into both CLIs' settings.json by home.activation.agentStatusline).
     config.my.scripts.agentStatusline
 
-    # ogulcancelik/herdr — terminal workspace manager for AI coding agents
-    # (panes, sessions that survive detach). Tag-pinned in flake.nix to
-    # match the herdr server version; bump by editing the tag there.
-    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.default
-
-    # herdr.dev desktop app + its agent server. Separate programs from the
-    # TUI above; see the long note in the let block for why these are
-    # prebuilt and how self-update is kept switched off.
+    # herdr.dev desktop app + its agent server (pkgs/herdr-app.nix,
+    # pkgs/herdr-core.nix; prebuilt with self-update disabled).
     herdr-app
     herdr-core
 

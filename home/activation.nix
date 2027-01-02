@@ -21,25 +21,29 @@
   };
 
   # Materialize mise-managed tools at rebuild time, not lazily on first
-  # shell. `programs.mise.globalConfig.tools` (above) only writes the TOML;
-  # the actual download happens on `mise install` or when a shell with the
-  # activate hook touches a directory whose config references the tool.
-  # That's why `which go` could 404 right after a rebuild even though the
-  # eval line is in ~/.zshrc — go hadn't been installed yet. Running
-  # `mise install` here makes the rebuild authoritative for what's on disk.
-  #
-  # The pipe to systemd-cat sends both stdout and stderr into the journal
-  # under the `mise-install` identifier — `journalctl -t mise-install`
-  # surfaces any failure that `|| true` would otherwise swallow. Kept
-  # non-fatal so a transient network hiccup can't block the rebuild;
-  # mise will retry on next switch or shell.
+  # shell. Stamped against the sha256 of ~/.config/mise/config.toml so
+  # routine switches where mise's globalConfig didn't change skip the
+  # network/runtime check entirely. Runs non-fatally with output sent to
+  # `journalctl -t mise-install` so transient offline switches never fail.
   home.activation.miseInstall = {
     after = [ "writeBoundary" ];
     before = [ ];
     data = ''
-      ${pkgs.mise}/bin/mise install --yes 2>&1 \
-        | ${pkgs.systemd}/bin/systemd-cat -t mise-install -p info \
-        || true
+      CONF="''${XDG_CONFIG_HOME:-$HOME/.config}/mise/config.toml"
+      STAMP="$HOME/.cache/mise/.config-sha256"
+      if [ -f "$CONF" ]; then
+        WANT="$(${pkgs.coreutils}/bin/sha256sum "$CONF" | ${pkgs.coreutils}/bin/cut -d' ' -f1)"
+        if [ "$(${pkgs.coreutils}/bin/cat "$STAMP" 2>/dev/null)" != "$WANT" ]; then
+          ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$STAMP")"
+          if (
+            set -o pipefail
+            ${pkgs.mise}/bin/mise install --yes 2>&1 \
+              | ${pkgs.systemd}/bin/systemd-cat -t mise-install -p info
+          ); then
+            printf '%s' "$WANT" > "$STAMP"
+          fi
+        fi
+      fi
     '';
   };
 
@@ -380,7 +384,6 @@
             re-pick it if Typora still has the old name selected)
       - [ ] Chromium extensions: sign in to 1Password / Obsidian Web Clipper / Instapaper (the extensions install themselves via profiles/desktop.nix)
       - [ ] Sign in to Slack, Discord, Signal, Zoom
-      - [ ] AnythingLLM Desktop: first launch → Settings → LLM Preference → **Ollama** → Base URL `http://localhost:11434`, then pick a model from `ollama list` (e.g. `qwen3.6:35b-a3b`). Data lives under `~/.config/AnythingLLM/` (or `~/.local/share/AnythingLLM/`); nothing is stored in the Nix store.
       - [ ] wishlist Tailscale discovery: run `wishlist-ts-setup`. It points you at
             https://login.tailscale.com/admin/settings/oauth to generate an OAuth
             client (tick ONLY `devices:read`), then prompts for the id and secret and

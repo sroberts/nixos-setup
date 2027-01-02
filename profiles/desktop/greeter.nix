@@ -65,9 +65,8 @@
   };
 
   # Polkit auth agent: Noctalia's native one (programs.noctalia.settings.shell
-  # .polkit_agent in home.nix). niri-nix, unlike niri-flake, ships no polkit
-  # agent of its own, so there is nothing to disable here — don't add a
-  # second agent, or the two race on the PolicyKit1 AuthenticationAgent name.
+  # .polkit_agent in home/noctalia.nix). Umbriel ships no polkit agent of its
+  # own, so don't add a second agent or the two race on PolicyKit1.
 
   # Tear out GNOME left behind by the Calamares base install. Harmless
   # to keep on if you used the manual install path (nothing to disable).
@@ -98,20 +97,19 @@
   # The binds record with the plugin's `focused` / `region` sources, which
   # make gpu-screen-recorder capture the output straight from KMS
   # (`-w eDP-1`): compositor-agnostic, no portal picker dialog on every
-  # start, and no dependency on niri's PipeWire screencast path. KMS capture
+  # start, and no PipeWire screencast overhead. KMS capture
   # needs CAP_SYS_ADMIN, which gpu-screen-recorder confines to a tiny helper
   # (`gsr-kms-server`). This module is what creates the setcap wrapper for
   # that helper in /run/wrappers/bin. Installing the bare package would make
   # every KMS recording fail, or fall back to a pkexec prompt.
   #
-  # Why not wf-recorder: it needs wlr-screencopy, which niri supports, but it
-  # has no bar indicator, no shell integration and no replay buffer. It would
-  # also have needed a hand-rolled pidfile toggle script that the plugin
-  # already provides.
+  # Why not wf-recorder: it has no bar indicator, no shell integration and no
+  # replay buffer, and would need a hand-rolled pidfile toggle script that the
+  # plugin already provides.
   #
-  # Privacy caveat: KMS reads the scanout buffer, so niri's
-  # `block-out-from "screencast"` window rules do NOT apply to these
-  # recordings. Whatever is on screen is recorded.
+  # Privacy caveat: KMS reads the scanout buffer directly, so compositor
+  # screencast-exclusion window rules do NOT apply to these recordings.
+  # Whatever is on screen is recorded.
   programs.gpu-screen-recorder.enable = true;
 
   services.gnome.gnome-keyring.enable = true;

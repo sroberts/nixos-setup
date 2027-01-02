@@ -23,7 +23,7 @@ let
   # of which ~26G is re-fetchable; what's left (~5G) is irreplaceable
   # (Documents, source, keys, ~/.claude, this flake).
   resticExcludes = [
-    # Model weights — large and re-downloadable.
+    # Model weights — large and re-downloadable (keep .lmstudio in case old weights remain on disk).
     "/home/sroberts/.lmstudio"
     "/home/sroberts/.ollama"
     # Caches and FUSE mounts (GVFS is user-owned FUSE that root cannot lstat,

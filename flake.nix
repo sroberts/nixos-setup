@@ -21,7 +21,7 @@
 
     # luciole — Noctalia's native Wayland file manager (replaces Nautilus).
     # Follows our nixpkgs to keep one nixpkgs in the closure (builds from
-    # source rather than noctalia.cachix.org, same trade-off as niri/umbriel).
+    # source rather than noctalia.cachix.org, same trade-off as umbriel).
     luciole = {
       url = "github:noctalia-dev/luciole";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -69,24 +69,6 @@
     claude-code-nix = {
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # rust-overlay — tracked explicitly so tag-pinned Rust inputs (herdr) don't
-    # stay frozen on an old rust-overlay lockfile that emits nixpkgs stdenv
-    # deprecation warnings (`stdenv.isLinux` / `stdenv.isDarwin`).
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Terminal workspace manager for AI coding agents (panes, sessions
-    # that survive detach). Tag-pinned to keep client + server in lockstep;
-    # bump by editing the `v0.9.x` in the URL below (plain `nix flake
-    # update herdr` won't move a tag-pinned ref).
-    herdr = {
-      url = "github:ogulcancelik/herdr/v0.9.5";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.rust-overlay.follows = "rust-overlay";
     };
 
     # Hermes Agent (Nous Research). Upstream's own flake, in place of its
@@ -180,9 +162,9 @@
   };
 
   # Only the inputs referenced directly in this file are destructured; the rest
-  # (niri, noctalia, noctalia-greeter, claude-code-nix, herdr, …) are reached
-  # as `inputs.<name>` from profiles/*.nix, modules/*.nix, hosts/*, and home.nix
-  # via specialArgs + extraSpecialArgs below.
+  # (umbriel, luciole, noctalia, noctalia-greeter, claude-code-nix, …) are
+  # reached as `inputs.<name>` from profiles/*.nix, modules/*.nix, hosts/*, and
+  # home.nix via specialArgs + extraSpecialArgs below.
   outputs =
     {
       self,
@@ -231,7 +213,7 @@
         ) pkgFiles;
 
       # Shared host builder. Every host gets profiles/base.nix and the
-      # home-manager module; desktop vs. server specifics (niri, Noctalia,
+      # home-manager module; desktop vs. server specifics (Umbriel, Noctalia,
       # full home.nix vs. lightweight CLI home-server.nix) are imported by the
       # host's chosen profile. Architecture is NOT hardcoded here — each host
       # declares `nixpkgs.hostPlatform` (x86_64-linux, aarch64-linux, …).
