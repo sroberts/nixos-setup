@@ -53,6 +53,25 @@
   documentation.nixos.enable = false;
 
   ############################################################
+  # Headless resilience defaults (adopted from nix-community/srvos; #297)
+  ############################################################
+  # Clean /tmp on reboot and prevent headless servers from suspending or
+  # halting at an unreachable local emergency-mode prompt.
+  boot.tmp.cleanOnBoot = true;
+  systemd = {
+    enableEmergencyMode = false;
+    sleep.settings.Sleep = {
+      AllowSuspend = "no";
+      AllowHibernation = "no";
+    };
+    # Hardware watchdog: auto-reboot if systemd/kernel hangs on a headless box.
+    settings.Manager = {
+      RuntimeWatchdogSec = lib.mkDefault "15s";
+      RebootWatchdogSec = lib.mkDefault "30s";
+    };
+  };
+
+  ############################################################
   # Compatibility for prebuilt Linux binaries
   ############################################################
   # Static Go binaries (like Outpost itself) need nothing here, but enabling
