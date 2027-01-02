@@ -48,8 +48,10 @@ desktop comes back up.
   repo exists to prevent.
 - **It's unformatted.** `nix fmt --check` is a hard CI gate.
 - **Secrets.** LUKS *UUIDs* are identifiers and are fine to commit; tokens,
-  passphrases, and keys are not. Don't add this repo as a flake input —
-  that would force a token into `nix.settings.access-tokens`.
+  passphrases, and keys are not. Don't make this repo an input of its own
+  hosts: they build from the local clone, and a `github:` fetch would miss
+  the machine's `hardware-configuration.nix`. Other flakes may import the
+  exported `nixosModules`; the repo is public, so that needs no token.
 - **Missing changelog entry.** Every PR must update `CHANGELOG.md` before
   merging.
 - **Stale comments or docs.** If you rename an option or swap a component,
