@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **Lock session secrets before suspend/hibernate (`#291`)** (`home/scripts.nix`, `home/scripts/lock-secrets.sh`, `home/noctalia.nix`, `home/packages.nix`, `home/ai.nix`): added `lock-secrets` wired into `swayidle`'s `before-sleep` hook (holding a real logind delay inhibitor) to clear cached SSH agent keys and the Wayland clipboard before sleep, plus `lock-secrets --all` for full on-demand GNOME login keyring lockdown without breaking fingerprint wake.
 - **YubiKey `pam_u2f` elevation fallback (`#290`)** (`profiles/desktop/security.nix`, `home/activation.nix`, `CLAUDE.md`): wired `pam_u2f` (`sufficient`, `cue`, `nouserok`, root-owned `/etc/u2f_mappings`) on `sudo`, `su`, and `polkit-1` (explicitly off on `login` to preserve GNOME keyring unlock) and installed `pamu2fcfg`.
 - **First-class YubiKey support (`#289`)** (`profiles/desktop/security.nix`, `profiles/desktop/default.nix`, `CLAUDE.md`): enabled `services.pcscd`, `yubikey-personalization` udev rules, and `programs.yubikey-touch-detector` (`libnotify = true` for Noctalia touch prompts), and installed `yubikey-manager` (`ykman`) and `age-plugin-yubikey`.
 - **`sched_ext` desktop CPU scheduler (`#288`)** (`profiles/desktop/boot-power.nix`, `CLAUDE.md`): enabled `services.scx-loader` with `scx_bpfland` on kernel 6.18 LTS (`CONFIG_SCHED_CLASS_EXT=y`) to keep Wayland/audio responsive during heavy Nix and Ollama workloads.

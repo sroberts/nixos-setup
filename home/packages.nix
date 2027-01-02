@@ -53,6 +53,7 @@
     config.my.scripts.localsendShare
     config.my.scripts.usbguardMenu
     config.my.scripts.screenOcr
+    config.my.scripts.lockSecrets
     glow
     gh
     railway
