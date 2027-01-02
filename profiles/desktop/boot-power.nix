@@ -66,7 +66,7 @@
     freeSwapKillThreshold = 75;
     extraArgs = [
       "--avoid"
-      "^(umbriel|niri|noctalia|pipewire|wireplumber|sshd|systemd|dbus-broker|ghostty)$"
+      "^(umbriel|noctalia|pipewire|wireplumber|sshd|systemd|dbus-broker|ghostty)$"
       "--prefer"
       "^(cc1|cc1plus|rustc|ld|lld|nix|ollama|chromium)$"
     ];

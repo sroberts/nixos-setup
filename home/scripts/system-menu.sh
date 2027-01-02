@@ -20,7 +20,6 @@ confirm() {
   [ "$answer" = "$1" ]
 }
 
-comp=$(active_compositor)
 profile=$(powerprofilesctl get 2>/dev/null || echo unknown)
 
 choice=$(
@@ -40,7 +39,7 @@ choice=$(
     "Run backup now" "restic to the USB drive (asks for admin auth)" \
     "Open nixos-setup" "Terminal in ~/nixos-setup" \
     "Suspend" "Suspend, hibernating after the usual delay" \
-    "Log out" "Quit $comp" \
+    "Log out" "Quit Umbriel" \
     "Reboot" "Restart the machine" \
     "Power off" "Shut down the machine" |
     pick "System"
@@ -57,10 +56,7 @@ case "$choice" in
     exec screensaver
     ;;
   "Show keybinds")
-    case "$comp" in
-      umbriel) exec noctalia msg panel-toggle soul/umbriel-keybinds:panel ;;
-      *) exec niri msg action show-hotkey-overlay ;;
-    esac
+    exec noctalia msg panel-toggle soul/umbriel-keybinds:panel
     ;;
   "Displays")
     exec noctalia msg panel-toggle prponkshe/umbriel-displays:panel
@@ -173,11 +169,7 @@ case "$choice" in
     exec systemctl suspend-then-hibernate
     ;;
   "Log out")
-    # Both compositors show their own "really exit?" dialog, so no confirm().
-    case "$comp" in
-      umbriel) exec umbriel msg session-quit ;;
-      *) exec niri msg action quit ;;
-    esac
+    exec umbriel msg session-quit
     ;;
   "Reboot")
     confirm "Reboot" && exec systemctl reboot
