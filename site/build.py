@@ -240,7 +240,9 @@ def find_source(repo, name):
 
 def item(name, version, desc, note, href, path, rev, tag=None):
     title = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
-    meta = f'<span class="ver">{esc(version)}</span>' if version else ""
+    # A version of 0.0.0 is a placeholder some flakes report; leave it off.
+    shown = version if version and version not in ("0.0.0", "0") else ""
+    meta = f'<span class="ver">{esc(shown)}</span>' if shown else ""
     if tag:
         meta += f'<span class="tag">{esc(tag)}</span>'
     text = ""
@@ -312,13 +314,23 @@ def software(repo, site, data, rev):
     stale_notes = sorted(n for n in notes if n not in placed and n not in own)
     if stale_notes:
         fail(f"site/software.json has notes for unlisted packages: {stale_notes}")
+    descs = spec.get("descriptions", {})
+    files = spec.get("files", {})
+    for kind, table in (("descriptions", descs), ("files", files)):
+        stale_keys = sorted(n for n in table if n not in placed)
+        if stale_keys:
+            fail(f"site/software.json has {kind} for unlisted packages: {stale_keys}")
+    missing_files = sorted(f for f in files.values() if not (repo / f).exists())
+    if missing_files:
+        fail(f"site/software.json files point at paths that don't exist: {missing_files}")
 
     def row(n, tag=None):
         p = installed.get(n) or scripts[n]
-        path = p.get("file")
+        path = files.get(n) or p.get("file")
         if tag is None and n in own:
             tag = "packaged here"
-        return item(n, p["version"], sentence(p["description"]), notes.get(n), p["homepage"], path, rev, tag)
+        desc = descs.get(n) or sentence(p["description"])
+        return item(n, p["version"], desc, notes.get(n), p["homepage"], path, rev, tag)
 
     pages = {}
     counts = {}

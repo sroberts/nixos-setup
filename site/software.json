@@ -1,32 +1,142 @@
 {
-  "_comment": "Sorts what site/software.nix finds installed into the software pages. Every installed package must appear exactly once: in a page group, in custom, or in hide. Anything unsorted, or listed here but no longer installed, fails the site build (and nix flake check). Notes replace or follow a package's own description.",
+  "_comment": "Sorts what site/software.nix finds installed into the software pages. Every installed package must appear exactly once: in a page group, in custom, or in hide. Anything unsorted, or listed here but no longer installed, fails the site build (and nix flake check). Notes replace or follow a package's own description. files links an entry to the repo file that configures it, where the config can't tell (home packages) or tells the wrong file; descriptions replace a package's upstream description.",
   "pages": {
     "apps": {
-      "Desktop": ["umbriel", "noctalia", "ghostty", "luciole"],
-      "Browsers": ["chromium", "firefox"],
-      "Writing and code": ["zed-editor", "obsidian", "typora"],
-      "Chat and calls": ["slack", "signal-desktop", "discord", "zoom"],
-      "AI": ["lmstudio", "anythingllm-desktop", "hermes-desktop", "herdr-app"],
-      "Utilities": ["1password", "localsend", "cyberchef", "rpi-imager", "spotify"]
+      "Desktop": [
+        "umbriel",
+        "noctalia",
+        "ghostty",
+        "luciole"
+      ],
+      "Browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "Writing and code": [
+        "zed-editor",
+        "obsidian",
+        "typora"
+      ],
+      "Chat and calls": [
+        "slack",
+        "signal-desktop",
+        "discord",
+        "zoom"
+      ],
+      "AI": [
+        "lmstudio",
+        "anythingllm-desktop",
+        "hermes-desktop",
+        "herdr-app"
+      ],
+      "Utilities": [
+        "1password",
+        "localsend",
+        "cyberchef",
+        "rpi-imager",
+        "spotify"
+      ]
     },
     "tuis": {
-      "Editors and code": ["neovim", "lazygit", "lazydocker"],
-      "Coding agents": ["crush", "antigravity-cli", "herdr"],
-      "System": ["btop", "framework-tool-tui", "cava"],
-      "Network": ["wishlist"]
+      "Editors and code": [
+        "neovim",
+        "lazygit",
+        "lazydocker"
+      ],
+      "Coding agents": [
+        "crush",
+        "antigravity-cli",
+        "herdr"
+      ],
+      "System": [
+        "btop",
+        "framework-tool-tui",
+        "cava"
+      ],
+      "Network": [
+        "wishlist"
+      ]
     },
     "clis": {
-      "Shell": ["zsh", "starship", "zoxide", "fzf", "eza", "bat", "direnv", "mise", "fastfetch", "figlet"],
-      "Search and data": ["ripgrep", "fd", "jq", "jsongrep", "qq", "q-text-as-data", "glow", "gum", "typst"],
-      "Git and builds": ["git", "gh", "gcc-wrapper", "gnumake", "railway", "playdate-sdk"],
-      "Nix": ["nh", "nix-output-monitor", "nvd", "deploy-rs", "comma-with-db", "nix-index-with-full-db", "nix-ld"],
-      "AI": ["claude-code-remote-control", "anthropic-cli", "hermes-agent", "herdr-core", "tally", "voxtype"],
-      "Security and backups": ["restic", "1password-cli", "yubikey-manager", "age-plugin-yubikey", "yara-x", "cryptsetup"],
-      "Network": ["curl", "wget", "mosh"],
-      "Wayland plumbing": ["wl-clipboard", "brightnessctl", "playerctl", "gpu-screen-recorder", "xwayland-satellite", "swayidle", "unzip"]
+      "Shell": [
+        "zsh",
+        "starship",
+        "zoxide",
+        "fzf",
+        "eza",
+        "bat",
+        "direnv",
+        "mise",
+        "fastfetch",
+        "figlet"
+      ],
+      "Search and data": [
+        "ripgrep",
+        "fd",
+        "jq",
+        "jsongrep",
+        "qq",
+        "q-text-as-data",
+        "glow",
+        "gum",
+        "typst"
+      ],
+      "Git and builds": [
+        "git",
+        "gh",
+        "gcc-wrapper",
+        "gnumake",
+        "railway",
+        "playdate-sdk"
+      ],
+      "Nix": [
+        "nh",
+        "nix-output-monitor",
+        "nvd",
+        "deploy-rs",
+        "comma-with-db",
+        "nix-index-with-full-db",
+        "nix-ld"
+      ],
+      "AI": [
+        "claude-code-remote-control",
+        "anthropic-cli",
+        "hermes-agent",
+        "herdr-core",
+        "tally",
+        "voxtype"
+      ],
+      "Security and backups": [
+        "restic",
+        "1password-cli",
+        "yubikey-manager",
+        "age-plugin-yubikey",
+        "yara-x",
+        "cryptsetup"
+      ],
+      "Network": [
+        "curl",
+        "wget",
+        "mosh"
+      ],
+      "Wayland plumbing": [
+        "wl-clipboard",
+        "brightnessctl",
+        "playerctl",
+        "gpu-screen-recorder",
+        "xwayland-satellite",
+        "swayidle",
+        "unzip"
+      ]
     }
   },
-  "custom": ["pbcopy", "pbpaste", "canary-setup", "canary-status", "canary-test"],
+  "custom": [
+    "pbcopy",
+    "pbpaste",
+    "canary-setup",
+    "canary-status",
+    "canary-test"
+  ],
   "hide": [
     "glib",
     "shared-mime-info",
@@ -40,7 +150,7 @@
   ],
   "notes": {
     "umbriel": "The compositor. Its config is validated while Nix builds it",
-    "noctalia": "Bar, launcher, menus, notifications, lock screen and greeter, run as a systemd user unit",
+    "noctalia": "Runs as a systemd user unit, so a rebuild never leaves a stale bar behind",
     "ghostty": "The terminal, and the window every screensaver runs in",
     "chromium": "Also runs every declared web app in its own window",
     "1password": "Owns credentials; Chromium's password manager is off by policy",
@@ -57,7 +167,30 @@
     "swayidle": "Kept for one job: lock before a sleep the shell didn't start",
     "pbcopy": "wl-copy under its macOS name",
     "pbpaste": "wl-paste --no-newline under its macOS name",
-    "voxtype-parakeet-model": "The Parakeet TDT 0.6b v3 speech model for dictation, each file pinned to one Hugging Face commit"
+    "voxtype-parakeet-model": "The Parakeet TDT 0.6b v3 speech model for dictation, each file pinned to one Hugging Face commit",
+    "zoom": "Set to native Wayland, with PipeWire screen sharing"
+  },
+  "descriptions": {
+    "noctalia": "Wayland desktop shell: bar, launcher, menus, notifications, lock screen and greeter",
+    "ghostty": "Native, GPU-accelerated terminal emulator",
+    "luciole": "Native Wayland file manager built on Noctalia's rendering and controls, in development",
+    "zed-editor": "Multiplayer code editor from the creators of Atom and Tree-sitter",
+    "obsidian": "Knowledge base over a local folder of Markdown files",
+    "slack": "Team chat",
+    "signal-desktop": "End-to-end encrypted messenger",
+    "discord": "Voice and text chat",
+    "zoom": "Video calls",
+    "lmstudio": "Desktop app for downloading and running local LLMs",
+    "anythingllm-desktop": "Local RAG and agent chat desktop app"
+  },
+  "files": {
+    "umbriel": "home/umbriel.nix",
+    "noctalia": "home/noctalia.nix",
+    "ghostty": "home/shell.nix",
+    "luciole": "home/noctalia.nix",
+    "hermes-desktop": "home/ai.nix",
+    "herdr-app": "home/ai.nix",
+    "cyberchef": "home/packages.nix"
   },
   "modules": {
     "canary.nix": "Canarytokens host defense: honeyfiles, login tripwires and an auditd watcher, with every identifying detail randomized on the device",
@@ -66,7 +199,14 @@
     "impermanence.nix": "Opt-in wipe-on-boot Btrfs root with a declared /persist allowlist",
     "umbriel-validate.nix": "Checks Umbriel's rendered config at build time"
   },
-  "hide_services": ["accounts-daemon", "graphical-desktop", "gvfs", "udisks2", "usbmuxd", "upower"],
+  "hide_services": [
+    "accounts-daemon",
+    "graphical-desktop",
+    "gvfs",
+    "udisks2",
+    "usbmuxd",
+    "upower"
+  ],
   "service_notes": {
     "avahi": "mDNS, so hosts resolve as name.local",
     "openssh": "Key-only SSH, reachable on the tailnet",
