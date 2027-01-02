@@ -61,6 +61,22 @@
   programs.fzf = {
     enable = true;
     enableZshIntegration = true;
+    historyWidget.command = "";
+  };
+
+  programs.atuin = {
+    enable = true;
+    enableZshIntegration = true;
+    flags = [ "--disable-up-arrow" ];
+    settings = {
+      auto_sync = false;
+      update_check = false;
+      sync_address = "";
+      style = "compact";
+      inline_height = 20;
+      search_mode = "fuzzy";
+      secrets_filter = true;
+    };
   };
 
   programs.eza = {
