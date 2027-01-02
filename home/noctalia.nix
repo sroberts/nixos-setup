@@ -297,6 +297,7 @@
             "zed"
             "discord"
             "steam"
+            "yazi"
             # Community (not builtin) since v5. Its apply.sh injects
             # [palettes.noctalia] into the writable ~/.config/starship.toml
             # seeded by starshipConfigSeed (see programs.starship). (issue #62)
