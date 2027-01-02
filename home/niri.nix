@@ -79,6 +79,17 @@
         default-column-width.fixed = 900;
         default-window-height.fixed = 620;
       }
+      # Picture-in-Picture windows float in the bottom-right corner, matching
+      # home/umbriel.nix (#286).
+      {
+        match._props.title._raw = ''r#"^(Picture-in-Picture|Picture in picture)$"#'';
+        open-floating = true;
+        default-floating-position._props = {
+          x = 20;
+          y = 20;
+          relative-to = "bottom-right";
+        };
+      }
     ];
     # Noctalia publishes blur regions for its own layer surfaces whenever
     # ext-background-effect is available, so no rule is needed to turn blur
