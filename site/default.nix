@@ -1,4 +1,4 @@
-# The project page (https://sroberts.github.io/nixos-setup/), built from the
+# The project page (https://sroberts.github.io/quartermaster/), built from the
 # repo by site/build.py. Build and preview locally:
 #
 #   nix build .#site && python3 -m http.server -d result
@@ -18,7 +18,7 @@ let
   python = python3.withPackages (ps: [ ps.pillow ]);
   keybindsJson = writeText "keybinds.json" (builtins.toJSON keybinds);
 in
-runCommand "nixos-setup-site"
+runCommand "quartermaster-site"
   {
     nativeBuildInputs = [ python ];
     meta.description = "GitHub Pages project page for this flake";

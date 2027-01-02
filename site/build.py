@@ -25,7 +25,7 @@ from pathlib import Path
 
 from PIL import Image
 
-GH = "https://github.com/sroberts/nixos-setup"
+GH = "https://github.com/sroberts/quartermaster"
 THUMB_WIDTH = 1280
 
 
