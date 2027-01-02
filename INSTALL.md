@@ -167,7 +167,7 @@ Bring up Wi-Fi via `nmtui` if you're not on Ethernet, then:
 # Install git into your user profile via the system-level nixos channel
 # (Calamares configured that one) — works on the first try.
 nix-env -iA nixos.git
-git clone https://github.com/sroberts/nixos-setup.git ~/nixos-setup
+git clone https://github.com/sroberts/quartermaster.git ~/nixos-setup
 cd ~/nixos-setup
 # After the nixos-rebuild below, git lands in environment.systemPackages
 # and is on PATH system-wide; the user-profile copy is redundant from
@@ -494,7 +494,7 @@ repo rather than copying individual files):
 
 ```bash
 # Minimal ISO needs nix-shell -p git; graphical ISO has git pre-installed
-nix-shell -p git --run "git clone https://github.com/sroberts/nixos-setup.git /tmp/cfg"
+nix-shell -p git --run "git clone https://github.com/sroberts/quartermaster.git /tmp/cfg"
 
 # Use the hardware config nixos-generate-config just wrote for THIS disk
 cp /mnt/etc/nixos/hardware-configuration.nix /tmp/cfg/hosts/sjr-fw13/hardware-configuration.nix

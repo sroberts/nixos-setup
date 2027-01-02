@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Antigravity, Codex, etc.; `AGENTS.md` s
 
 ## What this repo is
 
-A personal NixOS flake managing every machine the owner runs. It is the **source of truth** for each system — the running machine is a function of these files. The layout is multi-host and multi-architecture (`x86_64-linux` and `aarch64-linux`): each machine is a directory under `hosts/`, layered on top of reusable role profiles under `profiles/`, and `flake.nix` discovers them automatically.
+Quartermaster (`sroberts/quartermaster`, renamed from `nixos-setup`) is a personal NixOS flake managing every machine the owner runs. The local clone still lives at `~/nixos-setup`: `NH_FLAKE`, the `nix flake init -t ~/nixos-setup#…` templates, `os-update` and the system menu's "Open nixos-setup" all point there, so don't rename the directory piecemeal. It is the **source of truth** for each system — the running machine is a function of these files. The layout is multi-host and multi-architecture (`x86_64-linux` and `aarch64-linux`): each machine is a directory under `hosts/`, layered on top of reusable role profiles under `profiles/`, and `flake.nix` discovers them automatically.
 
 Current hosts:
 - **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / AI 300 series, Radeon 840M iGPU) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap.

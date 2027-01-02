@@ -1,4 +1,4 @@
-# nixos-setup
+# Quartermaster
 
 A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
 
@@ -78,7 +78,7 @@ You need Nix 2.19 or newer with flakes enabled (`experimental-features = nix-com
 Scaffold a per-project dev shell (`python`, `node`, `rust`, or `go`) in an empty directory:
 
 ```bash
-nix flake init -t github:sroberts/nixos-setup#python
+nix flake init -t github:sroberts/quartermaster#python
 git init && git add -A
 nix develop -c python --version
 ```
@@ -87,13 +87,13 @@ The last command prints the devShell's Python version (`Python 3.14.11` at the t
 
 | Piece | How to use it | What it does |
 |---|---|---|
-| devShell templates | `nix flake init -t github:sroberts/nixos-setup#<python\|node\|rust\|go>` | Standalone `flake.nix` + `.envrc` + `.gitignore` ([templates/](templates/)) |
-| Outpost module | `imports = [ "${nixos-setup}/modules/outpost.nix" ];` | `services.outpost.*`: Outpost as a systemd service with a backup timer |
-| Canary module | `imports = [ "${nixos-setup}/modules/canary.nix" ];` | `services.canary.*`: honeyfiles, PAM tripwires, auditd watcher ([canary.md](canary.md)) |
-| Impermanence module | `imports = [ "${nixos-setup}/modules/impermanence.nix" ];` | `fleet.impermanence.*`: opt-in Btrfs wipe-on-boot root with a `/persist` allowlist ([provisioning.md](provisioning.md)) |
+| devShell templates | `nix flake init -t github:sroberts/quartermaster#<python\|node\|rust\|go>` | Standalone `flake.nix` + `.envrc` + `.gitignore` ([templates/](templates/)) |
+| Outpost module | `imports = [ "${quartermaster}/modules/outpost.nix" ];` | `services.outpost.*`: Outpost as a systemd service with a backup timer |
+| Canary module | `imports = [ "${quartermaster}/modules/canary.nix" ];` | `services.canary.*`: honeyfiles, PAM tripwires, auditd watcher ([canary.md](canary.md)) |
+| Impermanence module | `imports = [ "${quartermaster}/modules/impermanence.nix" ];` | `fleet.impermanence.*`: opt-in Btrfs wipe-on-boot root with a `/persist` allowlist ([provisioning.md](provisioning.md)) |
 | Packages | `packages.<system>.<name>`, `overlays.default` | Derivations under [pkgs/](pkgs/) (`anthropic-cli`, `qq`, `tally`, `herdr-*`, ...) |
 
-In the table, `nixos-setup` is this repo added as a flake input (`inputs.nixos-setup.url = "github:sroberts/nixos-setup";`). `services.outpost.user` and `services.canary.user` default to `sroberts`, so set them to your own user.
+In the table, `quartermaster` is this repo added as a flake input (`inputs.quartermaster.url = "github:sroberts/quartermaster";`). `services.outpost.user` and `services.canary.user` default to `sroberts`, so set them to your own user.
 
 To run the whole thing on your own hardware, fork it and follow [INSTALL.md](INSTALL.md) (Framework 13) or [hosts/sjr-outpost/README.md](hosts/sjr-outpost/README.md) (Pi 4). Then run `nix run .#new-host -- --profile desktop <hostname>` on the new machine ([hosts/README.md](hosts/README.md)).
 
