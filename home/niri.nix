@@ -489,6 +489,10 @@
           "screenshot-region"
         ];
       };
+      "Mod+Alt+Shift+S" = {
+        _props.hotkey-overlay-title = "Screen OCR (copy text)";
+        spawn = "${lib.getExe config.my.scripts.screenOcr}";
+      };
 
       # Screen recording via the noctalia/screen_recorder plugin. Each bind is
       # a toggle: it starts a recording when idle and stops the current one

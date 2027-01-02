@@ -211,6 +211,7 @@ let
     - `webapp-launch` / `webapp-menu` — launch-or-focus Chromium `--app` webapps (`Mod+Alt+W`)
     - `system-menu` — Noctalia `dmenu` system hub (`Mod+Alt+Space`)
     - `usbguard-menu` — Noctalia `dmenu` USBGuard device approval & rule-copy picker (`Mod+Alt+U`)
+    - `screen-ocr` — offline Wayland region OCR to clipboard (`Mod+Alt+Shift+S`)
     - `quick-ask [--window | <question>]` — local Ollama quick-ask with 1-key Claude hand-off (`Mod+Alt+A`)
     - `pbcopy` / `pbpaste` — Wayland clipboard wrappers (`wl-copy` / `wl-paste --no-newline`)
     - `cyberchef` — offline nixpkgs CyberChef launcher
