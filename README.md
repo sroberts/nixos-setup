@@ -4,7 +4,7 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 
 ### Hosts
 
-- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running niri + Umbriel (side-by-side) with Noctalia on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
+- **`sjr-fw13`** (`x86_64-linux`, `profiles/desktop.nix`) — Framework 13 AMD (Ryzen AI 5 340 / Radeon 840M) laptop running Umbriel + Noctalia v5 on an encrypted disk with hibernation-capable swap. See `INSTALL.md`.
 - **`sjr-outpost`** (`aarch64-linux`, `profiles/server.nix`) — Headless Raspberry Pi 4 server running [Outpost](https://github.com/sroberts/outpost) (`modules/outpost.nix`) for self-hosted services behind Tailscale + Outpost's login gateway. See `hosts/sjr-outpost/README.md`.
 
 ## Screenshots
@@ -21,13 +21,13 @@ Personal NixOS flake — one repo, one source of truth for every machine I run. 
 
 | File | What it is |
 |---|---|
-| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, treefmt-nix, niri, umbriel, luciole, noctalia, noctalia-greeter, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`), auto-discovers every host under `hosts/`, and exports `formatter`, `checks`, and devShell `templates`. |
+| `flake.nix` | Entry point. Declares all inputs (nixpkgs, home-manager, nixos-hardware, treefmt-nix, umbriel, luciole, noctalia, noctalia-greeter, noctalia-plymouth, claude-code-nix, herdr, hermes-agent, nix-index-database; lanzaboote is commented out — opt in via `secure-boot.md`), auto-discovers every host under `hosts/`, and exports `formatter`, `checks`, and devShell `templates`. |
 | `treefmt.nix` | Repo-wide formatter and lint config (`deadnix`, `statix`, `nixfmt`) invoked by bare `nix fmt` and `nix flake check`. |
 | `profiles/base.nix` | Shared by every host: Nix/GC policy, `nh`, locale/tz, Tailscale, key-only SSH, Avahi `.local` resolution, `zsh`, the `sroberts` user, core CLI utilities. |
-| `profiles/desktop.nix` | Hardware-agnostic desktop/laptop stack: `systemd-boot`, lid/hibernation, default `power-profiles-daemon`, PipeWire, Bluetooth, niri + Umbriel + noctalia-greeter, Docker, Ollama models, GUI apps, USB restic backups, and `home.nix`. |
+| `profiles/desktop.nix` | Hardware-agnostic desktop/laptop stack: `systemd-boot`, lid/hibernation, default `power-profiles-daemon`, PipeWire, Bluetooth, Umbriel + noctalia-greeter, rootless Docker, Ollama models, GUI apps, USB restic backups, and `home.nix`. |
 | `profiles/server.nix` | Headless server stack: NetworkManager, LAN + tailnet SSH, Avahi mDNS publishing, `zramSwap`, capped journald, `nix-ld`, and lightweight CLI `profiles/home-server.nix`. |
 | `profiles/home-server.nix` | Lightweight CLI-only home-manager config for servers (`zsh`, `starship`, `zoxide`, `fzf`, `eza`, `bat`, `tmux`, `git`/`gh`, `nix-index`/`comma`). |
-| `home.nix` + `home/` | Desktop user-level (home-manager): thin `home.nix` entrypoint importing modular feature files under `home/` (`niri.nix`, `umbriel.nix`, `noctalia.nix`, `scripts.nix`, `shell.nix`, `ai.nix`, `webapps.nix`, `screensaver.nix`, `packages.nix`, `activation.nix`, `options.nix`). |
+| `home.nix` + `home/` | Desktop user-level (home-manager): thin `home.nix` entrypoint importing modular feature files under `home/` (`umbriel.nix`, `noctalia.nix`, `scripts.nix`, `shell.nix`, `ai.nix`, `webapps.nix`, `screensaver.nix`, `packages.nix`, `activation.nix`, `options.nix`). |
 | `pkgs/` | Standalone `callPackage` derivations (`anthropic-cli`, `qq`, `tally`, `herdr-core`, `herdr-app`, `voxtype-parakeet-model`, `impeccable-skill`, `unslop-skill`), exposed via `overlays.default` and `packages.<system>`. |
 | `modules/outpost.nix` | Reusable NixOS module packaging [Outpost](https://github.com/sroberts/outpost) (prebuilt static amd64/arm64 release binary) and declaring `services.outpost.*` (`outpost.service` + optional `outpost-backup.timer`). |
 | `modules/canary.nix` | Reusable Canarytokens host-defense module (`services.canary.*`): real `0600` honeyfile deployer, backup AWS env vars, PAM SSH/`sudo` tripwires, `auditd` read-watcher, and `canary-setup`/`canary-status`/`canary-test` CLIs (secrets stay in root-only `/etc/canary/`). |

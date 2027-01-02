@@ -1,6 +1,7 @@
 # Bootloader, silent Plymouth boot, zramSwap, ananicy-cpp, hibernation/lid
 # policy, firmware updates, and power-profiles-daemon.
 {
+  inputs,
   lib,
   pkgs,
   ...
@@ -22,9 +23,17 @@
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Silent graphical boot: vendor logo + Plymouth LUKS passphrase prompt
-  # transitioning smoothly into noctalia-greeter without scrolling kernel text.
-  boot.plymouth.enable = true;
+  # Silent graphical boot: Noctalia-themed Plymouth splash + LUKS passphrase
+  # prompt transitioning smoothly into noctalia-greeter without scrolling
+  # kernel text (#283).
+  boot.plymouth = {
+    enable = true;
+    theme = "noctalia";
+    themePackages = [
+      inputs.noctalia-plymouth.packages.${pkgs.stdenv.hostPlatform.system}.default
+    ];
+    font = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
+  };
   boot.consoleLogLevel = 3;
   boot.kernelParams = [
     "quiet"
@@ -42,6 +51,27 @@
     memoryPercent = 25;
   };
 
+  # Proactive OOM protection (#287): terminate runaway memory hogs before the
+  # Wayland session stalls during heavy ~22 GB Ollama + Nix build workloads.
+  # Note on swap thresholds: desktop hosts with hibernation-sized disk swap
+  # (~126 GiB) plus 25% zram (~24 GiB) have ~84% of total swap on slow disk;
+  # setting freeSwapThreshold = 80 / freeSwapKillThreshold = 75 triggers right
+  # after zram fills and spills into disk swap instead of thrashing 100+ GiB.
+  services.earlyoom = {
+    enable = true;
+    enableNotifications = true;
+    freeMemThreshold = 5;
+    freeMemKillThreshold = 2;
+    freeSwapThreshold = 80;
+    freeSwapKillThreshold = 75;
+    extraArgs = [
+      "--avoid"
+      "^(umbriel|noctalia|pipewire|wireplumber|sshd|systemd|dbus-broker|ghostty)$"
+      "--prefer"
+      "^(cc1|cc1plus|rustc|ld|lld|nix|ollama|chromium)$"
+    ];
+  };
+
   # Automatic process niceness (CachyOS rules): deprioritizes background
   # compilers (`rustc`, `cc1`, `nix-daemon`) so Umbriel, PipeWire audio, and
   # Ghostty stay responsive during from-source rebuilds.
@@ -49,6 +79,15 @@
     enable = true;
     package = pkgs.ananicy-cpp;
     rulesProvider = pkgs.ananicy-rules-cachyos;
+  };
+
+  # eBPF sched_ext desktop CPU scheduler (#288): mainline on kernel 6.18 LTS
+  # (CONFIG_SCHED_CLASS_EXT=y). `scx_bpfland` prioritizes interactive Wayland,
+  # audio, and terminal threads over heavy Nix/Rust/LLM background loads while
+  # respecting ananicy-cpp nice values (and avoids `scx_lavd` RCU stalls).
+  services.scx-loader = {
+    enable = true;
+    config.default_sched = lib.mkDefault "scx_bpfland";
   };
 
   # Kernel selection is host-specific (e.g. hosts/sjr-fw13 pins 6.18 LTS for

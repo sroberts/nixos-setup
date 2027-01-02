@@ -539,6 +539,11 @@ let
       };
     }
     {
+      title = "Screen OCR (copy text)";
+      category = "Capture";
+      binds."Mod+Alt+Shift+S" = noRepeat "spawn ${lib.getExe config.my.scripts.screenOcr}";
+    }
+    {
       title = "Screenshot fullscreen";
       category = "Capture";
       binds."Ctrl+Print" = noRepeat "spawn noctalia msg screenshot-fullscreen";
@@ -967,6 +972,7 @@ in
         {
           match.title = "^(Picture-in-Picture|Picture in picture)$";
           default_floating = true;
+          default_pinned = true;
           default_maximize = false;
           default_position = {
             x = 20;

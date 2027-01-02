@@ -279,6 +279,85 @@
     '';
   };
 
+  # Native Wayland & PipeWire screen sharing for Zoom (#285).
+  # Zoom rewrites ~/.config/zoomus.conf with runtime UI/account state, so a
+  # read-only Home Manager symlink would break or fight Zoom. Instead, patch
+  # only `xwayland=false` and `enableWaylandShare=true` inside `[General]`
+  # idempotently while leaving every other Zoom setting untouched.
+  home.activation.zoomWayland = {
+    after = [ "writeBoundary" ];
+    before = [ ];
+    data = ''
+      ${pkgs.python3}/bin/python3 - "''${XDG_CONFIG_HOME:-$HOME/.config}/zoomus.conf" <<'PY'
+      import os, sys, tempfile
+
+      path = sys.argv[1]
+      desired = {
+          "xwayland": "false",
+          "enableWaylandShare": "true",
+      }
+
+      if os.path.exists(path):
+          with open(path, "r", encoding="utf-8", errors="replace") as f:
+              lines = f.read().splitlines()
+      else:
+          lines = []
+
+      out = []
+      in_general = False
+      saw_general = False
+      seen = set()
+
+      def flush_missing():
+          for k, v in desired.items():
+              if k not in seen:
+                  out.append(f"{k}={v}")
+                  seen.add(k)
+
+      for line in lines:
+          stripped = line.strip()
+          if stripped.startswith("[") and stripped.endswith("]"):
+              if in_general:
+                  flush_missing()
+              in_general = stripped == "[General]"
+              if in_general:
+                  saw_general = True
+              out.append(line)
+              continue
+          if in_general and "=" in line:
+              key = line.split("=", 1)[0].strip()
+              if key in desired:
+                  if key not in seen:
+                      out.append(f"{key}={desired[key]}")
+                      seen.add(key)
+                  continue
+          out.append(line)
+
+      if in_general:
+          flush_missing()
+      elif not saw_general:
+          if out and out[-1] != "":
+              out.append("")
+          out.append("[General]")
+          flush_missing()
+
+      new_content = "\n".join(out) + "\n"
+      old_content = "\n".join(lines) + ("\n" if lines else "")
+      if new_content != old_content or not os.path.exists(path):
+          os.makedirs(os.path.dirname(path), exist_ok=True)
+          fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".zoomus.conf.")
+          try:
+              with os.fdopen(fd, "w", encoding="utf-8") as f:
+                  f.write(new_content)
+              os.chmod(tmp, 0o600)
+              os.replace(tmp, path)
+          except Exception:
+              os.unlink(tmp)
+              raise
+      PY
+    '';
+  };
+
   # Post-install TODO checklist
   home.activation.todoMd = {
     after = [ "writeBoundary" ];

@@ -7,7 +7,7 @@
   ...
 }:
 let
-  inherit (import ./lib/compositor.nix) compositorDetectFn shQuoteCmdFn;
+  inherit (import ./lib/compositor.nix) shQuoteCmdFn;
   ############################################################
   # Web apps (Omarchy-style): Chromium `--app=URL` windows
   ############################################################
@@ -203,11 +203,9 @@ let
       jq
       libnotify
       config.my.scripts.launchOrFocus
-      osConfig.programs.niri.package # `--new` spawns through the active compositor
-      osConfig.programs.umbriel.package
+      osConfig.programs.umbriel.package # `--new` spawns through Umbriel
     ];
     text = ''
-      ${compositorDetectFn}
       ${shQuoteCmdFn}
 
       fail() {
@@ -240,11 +238,7 @@ let
 
       cmd=(chromium --profile-directory=Default --app="$url")
       if [ "$new" -eq 1 ]; then
-        case "$(active_compositor)" in
-          niri) exec niri msg action spawn -- "''${cmd[@]}" ;;
-          umbriel) exec umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")" ;;
-          *) exec "''${cmd[@]}" ;;
-        esac
+        exec umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")"
       fi
 
       # chrome-<host>_<path>-Default: drop the scheme, query and fragment,
