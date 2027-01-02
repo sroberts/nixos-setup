@@ -358,4 +358,27 @@
     };
   };
 
+  # Jujutsu (`jj`) + `jjui` TUI (#294): Git-compatible VCS with first-class
+  # stacked-branch workflows (replaces manual multi-PR `git rebase` chains
+  # while interoperating seamlessly with colocated Git repos and `gh`).
+  programs.jujutsu = {
+    enable = true;
+    settings = {
+      user = {
+        name = "Scott J Roberts";
+        email = "44774+sroberts@users.noreply.github.com";
+      };
+      ui = {
+        default-command = "log";
+        editor = "nvim";
+        diff-formatter = ":git";
+      };
+      snapshot = {
+        auto-update-stale = true;
+      };
+    };
+  };
+
+  programs.jjui.enable = true;
+
 }

@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **`jujutsu` (`jj`) and `jjui` (`#294`)** (`home/shell.nix`): enabled `programs.jujutsu` (matching Git identity and `nvim` editor) and `programs.jjui` for native stacked-PR workflows.
 - **`atuin` SQLite shell history (`#293`)** (`home/shell.nix`, `profiles/home-server.nix`): enabled `programs.atuin` on both desktop and headless server profiles (`Ctrl-R` fuzzy SQLite history with `secrets_filter = true`, `--disable-up-arrow`, 100% local with `auto_sync = false`).
 - **`yazi` terminal file manager (`#292`)** (`home/shell.nix`, `home/noctalia.nix`): enabled `programs.yazi` with zsh `y` cwd-on-exit wrapper, PDF/archive/SVG preview tools (`poppler-utils`, `p7zip`, `resvg`) for Ghostty, and added `"yazi"` to Noctalia's `community_ids` for wallpaper-driven Material You theming.
 - **Lock session secrets before suspend/hibernate (`#291`)** (`home/scripts.nix`, `home/scripts/lock-secrets.sh`, `home/noctalia.nix`, `home/packages.nix`, `home/ai.nix`): added `lock-secrets` wired into `swayidle`'s `before-sleep` hook (holding a real logind delay inhibitor) to clear cached SSH agent keys and the Wayland clipboard before sleep, plus `lock-secrets --all` for full on-demand GNOME login keyring lockdown without breaking fingerprint wake.
