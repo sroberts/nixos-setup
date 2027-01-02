@@ -82,6 +82,29 @@ let
 
   herdrAppSettingsJson = pkgs.writeText "herdr-app-settings.json" (builtins.toJSON herdrAppSettings);
 
+  # Playwright MCP only uses Chromium; override both `playwright-mcp` and its
+  # `playwright-test` dependency so Firefox (317 MiB) and WebKit/WebKitGTK
+  # (~300 MiB) stay out of the system closure completely.
+  playwrightBrowsers = pkgs.playwright-driver.browsers.override {
+    withFirefox = false;
+    withWebkit = false;
+  };
+  playwrightTestSlim = pkgs.playwright-test.overrideAttrs (old: {
+    installPhase =
+      builtins.replaceStrings
+        [ "${pkgs.playwright-driver.browsers}" ]
+        [
+          "${playwrightBrowsers}"
+        ]
+        old.installPhase;
+  });
+  playwrightMcp = pkgs.playwright-mcp.override {
+    playwright-driver = pkgs.playwright-driver // {
+      browsers = playwrightBrowsers;
+    };
+    playwright-test = playwrightTestSlim;
+  };
+
   # Canonical MCP servers shared across every AI agent on this host (#233):
   # Crush, Claude Code, Hermes, and Antigravity CLI. Defined once here and
   # rendered into each agent's native schema below so they never drift apart.
@@ -110,10 +133,10 @@ let
     };
     playwright = {
       transport = "stdio";
-      command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
+      command = "${playwrightMcp}/bin/playwright-mcp";
       args = [ ];
       env = {
-        PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
+        PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
       };
       description = "Playwright browser automation";
     };
@@ -212,6 +235,7 @@ let
     - `system-menu` — Noctalia `dmenu` system hub (`Mod+Alt+Space`)
     - `usbguard-menu` — Noctalia `dmenu` USBGuard device approval & rule-copy picker (`Mod+Alt+U`)
     - `screen-ocr` — offline Wayland region OCR to clipboard (`Mod+Alt+Shift+S`)
+    - `lock-secrets [--all]` — clear cached SSH keys + clipboard (runs before sleep; `--all` also locks GNOME keyring)
     - `quick-ask [--window | <question>]` — local Ollama quick-ask with 1-key Claude hand-off (`Mod+Alt+A`)
     - `pbcopy` / `pbpaste` — Wayland clipboard wrappers (`wl-copy` / `wl-paste --no-newline`)
     - `cyberchef` — offline nixpkgs CyberChef launcher
@@ -228,32 +252,23 @@ in
   # Hermes Agent (Nous Research): the `hermes` CLI on PATH, plus Hermes
   # Desktop (`desktop.enable`), the Electron app, with a launcher entry. The
   # desktop app is a passthru of `package`, so it runs the same Nix-built
-  # Hermes runtime (including the override below) and downloads nothing on
-  # first start. services.hermes-agent (a gateway daemon that keeps running
-  # after logout) is left off. It needs model credentials and linger, so it
-  # stays off until there is a reason to run it. Setup (`hermes setup`, API keys) is runtime
-  # state in ~/.hermes and is listed in ~/TODO.md.
+  # Hermes runtime and downloads nothing on first start. services.hermes-agent
+  # (gateway daemon) stays off unless explicitly enabled; setup/API keys live
+  # in ~/.hermes (see ~/TODO.md).
   #
-  # The package override works around a nixpkgs skew. Hermes autopatchelfs
-  # the prebuilt tools it bundles (node, pnpm, ripgrep, ffmpeg) with a
-  # patchelf that carries an extra upstream patch (NixOS/patchelf commit
-  # 59acc3d). That patch was written against patchelf 0.19.2, which is what
-  # Hermes' own lock has. Our nixpkgs has `patchelf` at 0.15.2, so the patch
-  # fails to apply and the whole package fails to build.
-  # `patchelfUnstable` (0.19.2-unstable-2026-10-20) already contains that
-  # commit. So this re-imports Hermes' pm-packages.nix with patchelfUnstable,
-  # and makes its `overrideAttrs` a no-op so the patch is not applied twice.
-  # Drop the override once Hermes builds with plain `inputs.hermes-agent`
-  # (check: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel`
-  # without it).
+  # Workaround for hermes-agent v0.23.3: its `nix/pm-packages.nix` patches
+  # `patchelf` with `patchelf-fix-executable-header-load-overlap.patch`, which
+  # is already merged into nixpkgs' `patchelf 0.19.3` (causing a reversed-patch
+  # failure). Making `patchelf.overrideAttrs` a no-op reuses stock `pkgs.patchelf`
+  # directly; drop once hermes-agent bumps past v0.23.3.
   programs.hermes-agent = {
     enable = true;
     desktop.enable = true;
     package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
       pmPackages = lib.filterAttrs (_: lib.isDerivation) (
         pkgs.callPackage "${inputs.hermes-agent}/nix/pm-packages.nix" {
-          patchelf = pkgs.patchelfUnstable // {
-            overrideAttrs = _: pkgs.patchelfUnstable;
+          patchelf = pkgs.patchelf // {
+            overrideAttrs = _: pkgs.patchelf;
           };
         }
       );
@@ -307,8 +322,8 @@ in
   #     and type. Same key OpenWhispr used before it was removed. Audio is
   #     captured in memory (no temp wav), and max_duration_secs caps a stuck
   #     key: at the cap it stops and transcribes what it has.
-  #   - Output goes through wtype, which uses zwp_virtual_keyboard_v1 —
-  #     niri implements it (verified in the niri binary). If typing fails
+  #   - Output goes through wtype, which uses zwp_virtual_keyboard_v1 (supported
+  #     natively by Umbriel). If typing fails
   #     the text lands on the clipboard instead, with a notification.
   #     dotool/ydotool are deliberately left out of driver_order: they need
   #     /dev/uinput access (input group or a root daemon) for no gain here.
@@ -384,7 +399,7 @@ in
           on_no_speech = false;
         };
       };
-      # Prompt profile (triggered via Mod+Alt+V in niri/Umbriel): turns spoken
+      # Prompt profile (triggered via Mod+Alt+V in Umbriel): turns spoken
       # requests into concise, structured AI-agent prompts (#236).
       profiles.prompt = {
         post_process_command = "${config.my.scripts.voxtypePostprocess}/bin/voxtype-postprocess prompt";

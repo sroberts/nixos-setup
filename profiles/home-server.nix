@@ -1,7 +1,7 @@
 # Lightweight CLI-only home-manager config for headless servers.
 #
 # Shares Scott's shell muscle memory (zsh, starship, zoxide, fzf, eza, bat,
-# git/gh) without pulling any desktop stack (niri, Noctalia, Ghostty, webapps,
+# git/gh) without pulling any desktop stack (Umbriel, Noctalia, Ghostty, webapps,
 # GUI packages, voxtype) onto small ARM/headless boxes.
 {
   inputs,
@@ -61,6 +61,22 @@
   programs.fzf = {
     enable = true;
     enableZshIntegration = true;
+    historyWidget.command = "";
+  };
+
+  programs.atuin = {
+    enable = true;
+    enableZshIntegration = true;
+    flags = [ "--disable-up-arrow" ];
+    settings = {
+      auto_sync = false;
+      update_check = false;
+      sync_address = "";
+      style = "compact";
+      inline_height = 20;
+      search_mode = "fuzzy";
+      secrets_filter = true;
+    };
   };
 
   programs.eza = {

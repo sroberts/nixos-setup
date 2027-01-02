@@ -98,7 +98,7 @@
 
         # Widget list for the right-hand cluster. This is Noctalia's default
         # `end` minus "volume" and "brightness", which went unused — the
-        # media/brightness KEYS in the niri binds below are unaffected, they
+        # media/brightness KEYS in the Umbriel binds are unaffected, they
         # drive wpctl/brightnessctl directly and never touched these widgets.
         #
         # Declaring `end` means we now own the whole list: a widget Noctalia
@@ -119,8 +119,7 @@
           # Umbriel layout/submap indicator from the official
           # noctalia/umbriel-companion plugin: displays the focused workspace
           # layout (scroll to cycle scrolling/dwindle/master/stacking, click
-          # for the companion panel). Automatically hides itself on niri so
-          # it takes zero bar space outside Umbriel.
+          # for the companion panel).
           "umbriel_companion"
           # Umbriel scratchpad taskbar pills (samxu29/umbriel-scratchpad):
           # hides itself when empty and on non-Umbriel sessions.
@@ -297,6 +296,7 @@
             "zed"
             "discord"
             "steam"
+            "yazi"
             # Community (not builtin) since v5. Its apply.sh injects
             # [palettes.noctalia] into the writable ~/.config/starship.toml
             # seeded by starshipConfigSeed (see programs.starship). (issue #62)
@@ -341,15 +341,12 @@
       # (arrows, boxes, text, numbering, blur, crop), themed with the shell
       # palette. That leaves no grim | slurp | satty pipeline to keep working.
       #
-      # annotate = true sends every capture Noctalia takes through the editor.
-      # Only the Super+Alt+S bind goes through Noctalia, because the plain
-      # Print / Ctrl+Print / Alt+Print binds are niri's native screenshot
-      # actions and never reach this setting. In the editor, Enter / Done
+      # annotate = true sends every capture Noctalia takes through the editor
+      # (`Super+Alt+S` and `Print` binds). In the editor, Enter / Done
       # applies the output policy: save_to_file and copy_to_clipboard, which
       # both default to true, so the annotated PNG lands on disk AND on the
-      # clipboard. The directory is pinned to niri's own screenshot folder
-      # so both kinds of capture end up in one place. Noctalia's default
-      # would be ~/Pictures.
+      # clipboard. Directory is pinned to ~/Pictures/Screenshots (Noctalia's
+      # default would be ~/Pictures).
       shell.screenshot = {
         annotate = true;
         directory = "~/Pictures/Screenshots";
@@ -359,8 +356,7 @@
       # official screen_recorder plugin, Umbriel layout indicator through
       # noctalia/umbriel-companion, live dictation overlay through
       # gabedunn/voxtype, and Umbriel's multi-column hotkey overlay panel
-      # (Super+Shift+/) through soul/umbriel-keybinds (panel-only; its optional
-      # bar widget is omitted because it does not auto-hide on niri).
+      # (Super+Shift+/) through soul/umbriel-keybinds (panel-only).
       #
       # Nix-pinned via flake inputs (`noctalia-official-plugins` +
       # `noctalia-community-plugins`, flake = false) and mounted as read-only
@@ -433,7 +429,7 @@
       plugin_settings."gabedunn/voxtype".osd_enabled = true;
 
       # v5 folds the polkit agent into native config; this replaces v4's
-      # plugins.json `polkit-agent`. niri-nix ships no agent of its own, so
+      # plugins.json `polkit-agent`. Umbriel ships no agent of its own, so
       # this is the only one on the PolicyKit1 bus.
       shell.polkit_agent = true;
 
@@ -463,12 +459,10 @@
       # for long-running jobs, but never sit unlocked or lit.
       #
       # screen_off is Noctalia's NATIVE action (not a hand-rolled command):
-      # on niri it sends PowerOffMonitors over IPC
-      # (src/compositors/niri/niri_output_backend.cpp) and its resume action
-      # is PowerOnMonitors, which the idle manager runs on input AND when it
-      # re-arms an idled behavior at unlock (idle_manager.cpp, "otherwise
-      # screen_off's display-off is never undone"). A `command` calling
-      # `niri msg action power-off-monitors` would have no such undo path.
+      # Noctalia powers monitors off via compositor IPC and runs the matching
+      # power-on resume action on input AND when it re-arms an idled behavior
+      # at unlock (idle_manager.cpp, "otherwise screen_off's display-off is
+      # never undone").
       #
       # 660 s is upstream's own default for this behavior, a minute after the
       # lock (defaultIdleBehaviors in src/config/config_types.cpp).
@@ -557,23 +551,20 @@
   #     A `keepawake` sleep inhibitor (let block; Mod+Alt+I) makes logind
   #     refuse this step on battery too, without touching lock/screen-off.
   #
-  # swayidle is kept for the ONE thing a Noctalia idle command can't do: lock
-  # before a sleep Noctalia didn't initiate — namely a lid close on battery
-  # (logind's HandleLidSwitch). A lid close on AC causes no sleep at all, so
-  # that case is covered by niri's switch-events.lid-close bind instead. Its before-sleep hook holds a logind sleep inhibitor and
-  # raises Noctalia's lock via IPC ahead of ANY suspend/hibernate, so the
-  # screen is never left unlocked on resume. No timeouts here — they live in
-  # Noctalia.
+  # swayidle is kept for what a Noctalia idle command can't do: lock the screen
+  # and scrub cached session secrets (SSH agent keys + Wayland clipboard via
+  # `lock-secrets`, #291) ahead of ANY suspend/hibernate — including lid close
+  # on battery (logind's HandleLidSwitch). A lid close on AC causes no sleep at
+  # all, so that case is covered by Umbriel's lid-close bind instead. Its
+  # before-sleep hook holds a real logind sleep delay inhibitor so the lock and
+  # secret scrub finish before the kernel enters sleep.
   #
-  # The before-sleep command resolves noctalia by absolute store path:
-  # swayidle.service runs under user@.service's app.slice with a minimal PATH
-  # that does NOT inherit the niri/login-shell PATH where `programs.noctalia`
-  # puts the binary. Bare `noctalia` would fail with `command not
-  # found`, which is exactly what lid close did before this fix.
+  # Commands resolve by absolute store path because swayidle.service runs under
+  # user@.service's app.slice with a minimal PATH.
   services.swayidle = {
     enable = true;
     events = {
-      before-sleep = "${config.programs.noctalia.package}/bin/noctalia msg session lock";
+      before-sleep = "${config.programs.noctalia.package}/bin/noctalia msg session lock; ${config.my.scripts.lockSecrets}/bin/lock-secrets";
     };
   };
 

@@ -10,7 +10,7 @@
 #                                  hibernation swap unlock + resume target
 #
 # profiles/base.nix is imported automatically by flake.nix; this host opts into
-# profiles/desktop.nix (niri + Umbriel + Noctalia + full home.nix). To stand up
+# profiles/desktop.nix (Umbriel + Noctalia + full home.nix). To stand up
 # a new machine, run scripts/new-host.sh on it (see ../README.md) — you should
 # not need to edit flake.nix at all.
 {
