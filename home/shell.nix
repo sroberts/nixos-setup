@@ -82,6 +82,28 @@
   programs.fzf = {
     enable = true;
     enableZshIntegration = true;
+    # Hand Ctrl-R cleanly to Atuin below while keeping fzf's Alt-C / Ctrl-T widgets.
+    historyWidget.command = "";
+  };
+
+  # atuin — searchable, directory- and exit-code-aware SQLite shell history
+  # on Ctrl-R (#293). Kept 100% local (`auto_sync = false`, no cloud account;
+  # can point at a self-hosted `services.atuin` on sjr-outpost later).
+  # `--disable-up-arrow` preserves standard instant Up-arrow recall in zsh.
+  programs.atuin = {
+    enable = true;
+    enableZshIntegration = true;
+    flags = [ "--disable-up-arrow" ];
+    settings = {
+      auto_sync = false;
+      update_check = false;
+      sync_address = "";
+      style = "compact";
+      inline_height = 20;
+      search_mode = "fuzzy";
+      filter_mode_shell_up_key_binding = "directory";
+      secrets_filter = true;
+    };
   };
 
   programs.eza = {
