@@ -6,6 +6,9 @@ page cannot drift from the code:
   {{EXCERPT}} / {{EXCERPT_LINK}}  config excerpt, located by site/excerpt.json
   {{KEYBINDS}}                    Umbriel bind reference (my.umbriel.keybindDocs)
   {{CHANGES}}                     latest entries under CHANGELOG.md's Unreleased
+  {{SOFTWARE}}                    links to apps/, tuis/, clis/, custom/, pages
+                                  generated from what the host installs
+                                  (site/software.nix), sorted by software.json
   {{REV}} / {{REV_SHORT}}         the commit the page was built from
   <img data-shot="name" ...>      screenshots from assets/screenshots/, with a
                                   1280px thumbnail plus the full file for zoom
@@ -181,6 +184,297 @@ def shots(page, repo, out):
     return re.sub(r"<img data-zoom ([^>]*data-shot=[^>]*)>", repl, page)
 
 
+# ── Software pages ──────────────────────────────────────────────────────────
+
+# Home Manager plumbing that lands in home.packages but isn't software.
+AUTO_HIDE = re.compile(
+    r"(\.desktop$|^dummy-|^hm-session-vars|^home-configuration-reference-manpage$)"
+)
+
+PAGES = [
+    (
+        "apps",
+        "Apps",
+        "Graphical apps, plus the web apps declared to open in their own windows",
+    ),
+    ("tuis", "TUIs", "Full-screen terminal interfaces"),
+    ("clis", "CLIs", "Command-line tools on the PATH"),
+    (
+        "custom",
+        "Built here",
+        "Scripts, packages, modules and a shell plugin written for this repo, "
+        "and the system services it turns on",
+    ),
+]
+
+
+def sentence(s):
+    """Tidy a meta description: one line, no trailing period, capitalized
+    unless it starts with a command-like word (jq-like, nix-ld)."""
+    s = re.sub(r"\s+", " ", s or "").strip().rstrip(".")
+    first = s.split(" ", 1)[0]
+    if re.search(r"[-_./0-9]", first):
+        return s
+    return s[:1].upper() + s[1:]
+
+
+def file_href(rev, path):
+    kind = "blob" if Path(path).suffix else "tree"
+    return f"{GH}/{kind}/{rev}/{path}"
+
+
+def find_source(repo, name):
+    """The repo file that defines a script, by its sh file or its name."""
+    sh = f"home/scripts/{name}.sh"
+    if (repo / sh).exists():
+        return sh
+    needles = [f'name = "{name}";', f'writeShellScriptBin "{name}"']
+    for f in sorted(repo.rglob("*.nix")):
+        if "site" in f.parts:
+            continue
+        text = f.read_text()
+        if any(n in text for n in needles):
+            return str(f.relative_to(repo))
+    return None
+
+
+def item(name, version, desc, note, href, path, rev, tag=None):
+    title = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
+    meta = f'<span class="ver">{esc(version)}</span>' if version else ""
+    if tag:
+        meta += f'<span class="tag">{esc(tag)}</span>'
+    text = ""
+    if desc:
+        text += f"<p>{code_inline(desc)}</p>"
+    if note:
+        text += f'<p class="note">{code_inline(note)}</p>'
+    src = (
+        f'<a class="path" href="{file_href(rev, path)}">{esc(path)}</a>' if path else ""
+    )
+    return (
+        f'<li><div class="sw-name">{title}{meta}</div>'
+        f'<div class="sw-text">{text}{src}</div></li>'
+    )
+
+
+def group(heading, count_label, rows, extra=""):
+    gid = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
+    return (
+        f'  <section class="sec wrap" aria-labelledby="{gid}">\n'
+        f'    <div class="rail"><h2 id="{gid}">{esc(heading)}</h2>'
+        f"<p>{count_label}</p>{extra}</div>\n"
+        f'    <div class="body"><ul class="sw">\n' + "\n".join(rows) + "\n    </ul></div>\n"
+        "  </section>"
+    )
+
+
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def software(repo, site, data, rev):
+    spec = json.loads((site / "software.json").read_text())
+    notes = spec.get("notes", {})
+
+    # Everything installed, by name; the system entry wins (it knows its file).
+    installed = {}
+    for p in data["home"] + data["system"]:
+        if AUTO_HIDE.search(p["name"]):
+            continue
+        prev = installed.get(p["name"])
+        if prev is None or (p.get("file") and not prev.get("file")):
+            installed[p["name"]] = p
+    scripts = {p["name"]: p for p in data["scripts"]}
+    own = {p["name"]: p for p in data["own"]}
+
+    placed = {}
+    for page, groups in spec["pages"].items():
+        for heading, names in groups.items():
+            for n in names:
+                placed.setdefault(n, []).append(f"{page}/{heading}")
+    for n in spec["custom"]:
+        placed.setdefault(n, []).append("custom")
+    for n in spec["hide"]:
+        placed.setdefault(n, []).append("hide")
+
+    twice = {n: w for n, w in placed.items() if len(w) > 1}
+    if twice:
+        fail(f"site/software.json lists these more than once: {twice}")
+    stale = sorted(n for n in placed if n not in installed and n not in scripts)
+    if stale:
+        fail(f"site/software.json lists packages that are no longer installed: {stale}")
+    unsorted = sorted(n for n in installed if n not in placed and n not in scripts)
+    if unsorted:
+        fail(
+            "installed but not sorted in site/software.json (add each to a page "
+            f"group, custom, or hide): {unsorted}"
+        )
+    stale_notes = sorted(n for n in notes if n not in placed and n not in own)
+    if stale_notes:
+        fail(f"site/software.json has notes for unlisted packages: {stale_notes}")
+
+    def row(n, tag=None):
+        p = installed.get(n) or scripts[n]
+        path = p.get("file")
+        if tag is None and n in own:
+            tag = "packaged here"
+        return item(n, p["version"], sentence(p["description"]), notes.get(n), p["homepage"], path, rev, tag)
+
+    pages = {}
+    counts = {}
+
+    # Apps, TUIs, CLIs: the curated groups, in the order software.json gives.
+    for slug in ["apps", "tuis", "clis"]:
+        sections, total = [], 0
+        for heading, names in spec["pages"][slug].items():
+            sections.append(group(heading, plural(len(names), "package"), [row(n) for n in names]))
+            total += len(names)
+        if slug == "apps":
+            web = sorted(data["webapps"], key=lambda w: w["name"].lower())
+            rows = [
+                f'<li class="web"><div class="sw-name">{esc(w["name"])}</div></li>'
+                for w in web
+            ]
+            sections.append(
+                group(
+                    "Web apps",
+                    f"{len(web)} sites, each in its own Chromium window; a second launch focuses the open one",
+                    rows,
+                    f'<a class="path" href="{file_href(rev, "home/webapps.nix")}">home/webapps.nix</a>',
+                ).replace('<ul class="sw">', '<ul class="sw sw-web">')
+            )
+            total += len(web)
+        pages[slug] = ("\n\n".join(sections), total)
+        counts[slug] = total
+
+    # Built here.
+    sections = []
+    custom_names = sorted(set(scripts) | set(spec["custom"]))
+    rows = []
+    for n in custom_names:
+        p = installed.get(n) or scripts[n]
+        desc = sentence(p["description"]) or notes.get(n)
+        if not desc:
+            fail(
+                f"script {n} has no description: add meta.description where it is "
+                "defined, or a note in site/software.json"
+            )
+        note = notes.get(n) if p["description"] else None
+        rows.append(item(n, "", desc, note, "", p.get("file") or find_source(repo, n), rev))
+    sections.append(
+        group(
+            "Helper scripts",
+            f"{len(rows)} scripts, each packaged by Nix with its dependencies pinned",
+            rows,
+        )
+    )
+    n_custom = len(rows)
+
+    rows = []
+    for n, p in sorted(own.items()):
+        path = f"pkgs/{n}.nix"
+        if not (repo / path).exists():
+            path = None
+        desc = sentence(p["description"]) or notes.get(n)
+        if not desc:
+            fail(f"pkgs/{n}.nix has no meta.description and no note in site/software.json")
+        note = notes.get(n) if p["description"] else None
+        rows.append(item(n, p["version"], desc, note, p["homepage"], path, rev))
+    sections.append(
+        group(
+            "Packaged here",
+            f"{len(rows)} derivations not in nixpkgs, as an overlay on every host",
+            rows,
+            f'<a class="path" href="{file_href(rev, "pkgs")}">pkgs/</a>',
+        )
+    )
+    n_custom += len(rows)
+
+    mods = spec.get("modules", {})
+    files = sorted(p.name for p in (repo / "modules").glob("*.nix"))
+    missing = [f for f in files if f not in mods]
+    gone = [f for f in mods if f not in files]
+    if missing or gone:
+        fail(f"site/software.json modules out of date: undescribed {missing}, removed {gone}")
+    rows = [item(f.removesuffix(".nix"), "", mods[f], None, "", f"modules/{f}", rev) for f in files]
+    sections.append(group("Modules", plural(len(rows), "module"), rows))
+    n_custom += len(rows)
+
+    import tomllib
+
+    cat = tomllib.loads((repo / "assets/noctalia-plugins/catalog.toml").read_text())
+    rows = []
+    for pl in cat.get("plugin", []):
+        slug = pl["id"].split("/")[-1]
+        rows.append(
+            item(pl["name"], pl.get("version", ""), sentence(pl.get("description", "")), None, "",
+                 f"assets/noctalia-plugins/{slug}", rev)
+        )
+    sections.append(group("Noctalia plugins", plural(len(rows), "plugin") + ", pinned and mounted read-only", rows))
+    n_custom += len(rows)
+
+    snotes = spec.get("service_notes", {})
+    shide = set(spec.get("hide_services", []))
+    names = {s["name"] for s in data["services"]}
+    stale = sorted((set(snotes) | shide) - names)
+    if stale:
+        fail(f"site/software.json names services that are no longer enabled: {stale}")
+    rows = []
+    for s in sorted(data["services"], key=lambda s: s["name"]):
+        if s["name"] in shide:
+            continue
+        desc = snotes.get(s["name"]) or sentence(s["description"])
+        tag = "own module" if s.get("module") else None
+        rows.append(item(s["name"], "", desc, None, "", s.get("file"), rev, tag))
+    sections.append(
+        group(
+            "System services",
+            f"{len(rows)} services this repo turns on, with the file that does it",
+            rows,
+        )
+    )
+    pages["custom"] = ("\n\n".join(sections), n_custom)
+    counts["custom"] = n_custom
+    return pages, counts
+
+
+def software_pages(site, out, pages, rev_href, short):
+    tpl = (site / "software.html").read_text()
+    for slug, title, intro in PAGES:
+        body, count = pages[slug]
+        tabs = "\n".join(
+            f'      <a href="../{s}/"{" aria-current=\"page\"" if s == slug else ""}>{esc(t)}</a>'
+            for s, t, _ in PAGES
+        )
+        page = tpl
+        for key, val in {
+            "{{TITLE}}": esc(title),
+            "{{DESCRIPTION}}": esc(f"{intro}, as installed by Quartermaster"),
+            "{{SLUG}}": slug,
+            "{{TABS}}": tabs,
+            "{{COUNT}}": f"{count} entries",
+            "{{INTRO}}": esc(intro),
+            "{{BODY}}": body,
+            "{{REV_HREF}}": rev_href,
+            "{{REV_SHORT}}": short,
+        }.items():
+            if key not in page:
+                fail(f"placeholder {key} missing from site/software.html")
+            page = page.replace(key, val)
+        left = re.findall(r"\{\{[A-Z_]+\}\}", page)
+        if left:
+            fail(f"unfilled placeholders in {slug}/: {left}")
+        (out / slug).mkdir()
+        (out / slug / "index.html").write_text(page)
+
+
+def software_summary(counts):
+    return "\n".join(
+        f'<li><a href="{s}/">{esc(t)}</a><span>{counts[s]} · {esc(i)}</span></li>'
+        for s, t, i in PAGES
+    )
+
+
 # ── Main ────────────────────────────────────────────────────────────────────
 
 
@@ -189,6 +483,7 @@ def main():
     ap.add_argument("--repo", type=Path, required=True)
     ap.add_argument("--site", type=Path, required=True)
     ap.add_argument("--keybinds", type=Path, required=True)
+    ap.add_argument("--software", type=Path, required=True)
     ap.add_argument("--rev", required=True)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -201,8 +496,12 @@ def main():
     kb, kb_count = keybinds(json.loads(a.keybinds.read_text()))
     short = a.rev[:7] if a.rev != "main" else "main"
     rev_href = f"{GH}/commit/{a.rev}" if a.rev != "main" else GH
+    sw_pages, sw_counts = software(
+        a.repo, a.site, json.loads(a.software.read_text()), a.rev
+    )
 
     for key, val in {
+        "{{SOFTWARE}}": software_summary(sw_counts),
         "{{EXCERPT}}": code,
         "{{EXCERPT_LINK}}": link,
         "{{EXCERPT_FILE}}": spec["file"],
@@ -221,6 +520,7 @@ def main():
         fail(f"unfilled placeholders: {left}")
 
     (a.out / "index.html").write_text(page)
+    software_pages(a.site, a.out, sw_pages, rev_href, short)
     for f in ["style.css", "llms.txt"]:
         shutil.copy(a.site / f, a.out / f)
     for f in ["favicon.svg", "social-preview.png"]:

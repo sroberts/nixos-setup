@@ -95,6 +95,7 @@ let
   # started (e.g. input during the pre-action fade).
   screensaverDismiss = pkgs.writeShellApplication {
     name = "screensaver-dismiss";
+    meta.description = "Closes the screensaver only after the lock screen is confirmed up";
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.umbriel.package
@@ -153,6 +154,7 @@ let
   # never reports in only delays a pass by the 30 s check-in timeout.
   screensaverRun = pkgs.writeShellApplication {
     name = "screensaver-run";
+    meta.description = "One screensaver window; any exit after the grace period locks the session";
     runtimeInputs = [
       pkgs.terminaltexteffects
       pkgs.ncurses # tput
@@ -424,6 +426,7 @@ let
 
   screensaver = pkgs.writeShellApplication {
     name = "screensaver";
+    meta.description = "Spy and hacker movie quotes animated fullscreen on every screen";
     runtimeInputs = [
       config.programs.noctalia.package
       osConfig.programs.umbriel.package

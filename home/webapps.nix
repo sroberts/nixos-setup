@@ -197,6 +197,7 @@ let
   # from a launcher with no terminal to print to.
   webappLaunch = pkgs.writeShellApplication {
     name = "webapp-launch";
+    meta.description = "Open a declared web app in its own window, or focus it if it's already open";
     runtimeInputs = with pkgs; [
       chromium
       tailscale
@@ -265,6 +266,7 @@ let
     in
     pkgs.writeShellApplication {
       name = "webapp-menu";
+      meta.description = "Picker for every declared web app";
       runtimeInputs = [
         config.programs.noctalia.package
         webappLaunch

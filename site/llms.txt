@@ -15,6 +15,13 @@ A daily-driven NixOS desktop with every choice made and explained in comments: t
 - [backup.md](https://github.com/sroberts/quartermaster/blob/main/backup.md): restic backup and restore
 - [provisioning.md](https://github.com/sroberts/quartermaster/blob/main/provisioning.md): disko + impermanence
 
+## Installed software
+
+- [Apps](https://sroberts.github.io/quartermaster/apps/): graphical apps and declared web apps
+- [TUIs](https://sroberts.github.io/quartermaster/tuis/): full-screen terminal interfaces
+- [CLIs](https://sroberts.github.io/quartermaster/clis/): command-line tools
+- [Built here](https://sroberts.github.io/quartermaster/custom/): helper scripts, local packages, modules, the Noctalia plugin, and the system services the repo enables
+
 ## Reuse
 
 - [templates/](https://github.com/sroberts/quartermaster/tree/main/templates): `nix flake init -t github:sroberts/quartermaster#<python|node|rust|go>`

@@ -12,4 +12,8 @@ buildGoModule rec {
     hash = "sha256-GLZKDKJEtZIsOMj9V7q2Po7DDelhl1tg1DOyihOw2bk=";
   };
   vendorHash = "sha256-x4tEGE/ewE4SjUm9m+NTbKZVLNJsvbNg03Wdw7s4qhI=";
+  meta = {
+    description = "jq-like query tool that reads and writes JSON, YAML, TOML, XML, CSV and more";
+    homepage = "https://github.com/JFryy/qq";
+  };
 }
