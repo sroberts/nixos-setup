@@ -17,6 +17,9 @@
   # Boot — systemd-boot now; lanzaboote later (see SECURE BOOT)
   ############################################################
   boot.loader.systemd-boot.enable = true;
+  # Short menu timeout trims ~4s off every cold boot; hold Space to show the
+  # generation picker whenever needed.
+  boot.loader.timeout = 1;
   # Cap /boot entries. The ESP is 1G; each generation writes a kernel + initrd
   # + entry. 10 entries ≈ 30 days of weekly rebuilds and keeps /boot well under
   # the fail line where nixos-rebuild switch dies mid-activation.
@@ -131,8 +134,8 @@
   # HandleLidSwitch's value, which is how a plugged-in lid close used to
   # suspend. This matches the idle path, where suspendUnlessOnAc (home.nix)
   # skips the sleep step on AC — between the two, nothing puts this machine
-  # to sleep while it has wall power. It still LOCKS on lid close (niri's
-  # switch-events.lid-close in home.nix) and still turns its screens off on
+  # to sleep while it has wall power. It still LOCKS on lid close (Umbriel's
+  # events.lid_close in home/umbriel.nix) and still turns its screens off on
   # idle, so "awake for long jobs" never means "open and lit".
   #
   # Consequence worth knowing: on AC with the lid shut and no external
@@ -146,7 +149,7 @@
   # To keep a long job alive on BATTERY with the lid shut, run it under
   # `keepawake <cmd…>` or toggle Mod+Alt+I (home.nix): a logind
   # handle-lid-switch block inhibitor makes logind skip this setting, while
-  # niri still locks on lid close.
+  # Umbriel still locks on lid close.
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend-then-hibernate";
     HandleLidSwitchExternalPower = "ignore";

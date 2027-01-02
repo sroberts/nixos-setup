@@ -21,7 +21,7 @@
 
     # luciole — Noctalia's native Wayland file manager (replaces Nautilus).
     # Follows our nixpkgs to keep one nixpkgs in the closure (builds from
-    # source rather than noctalia.cachix.org, same trade-off as niri/umbriel).
+    # source rather than noctalia.cachix.org, same trade-off as umbriel).
     luciole = {
       url = "github:noctalia-dev/luciole";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -69,24 +69,6 @@
     claude-code-nix = {
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # rust-overlay — tracked explicitly so tag-pinned Rust inputs (herdr) don't
-    # stay frozen on an old rust-overlay lockfile that emits nixpkgs stdenv
-    # deprecation warnings (`stdenv.isLinux` / `stdenv.isDarwin`).
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Terminal workspace manager for AI coding agents (panes, sessions
-    # that survive detach). Tag-pinned to keep client + server in lockstep;
-    # bump by editing the `v0.9.x` in the URL below (plain `nix flake
-    # update herdr` won't move a tag-pinned ref).
-    herdr = {
-      url = "github:ogulcancelik/herdr/v0.9.5";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.rust-overlay.follows = "rust-overlay";
     };
 
     # Hermes Agent (Nous Research). Upstream's own flake, in place of its
@@ -162,6 +144,13 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    # nix-topology — generates SVG fleet/network diagrams directly from
+    # nixosConfigurations (`nix build .#topology`; #296).
+    nix-topology = {
+      url = "github:oddlama/nix-topology";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ── SECURE BOOT ────────────────────────────────────────────────
     # Uncomment to enable lanzaboote. Do this ONLY after the system is
     # installed and booting (see secure-boot.md). Enabling it before
@@ -173,9 +162,9 @@
   };
 
   # Only the inputs referenced directly in this file are destructured; the rest
-  # (niri, noctalia, noctalia-greeter, claude-code-nix, herdr, …) are reached
-  # as `inputs.<name>` from profiles/*.nix, modules/*.nix, hosts/*, and home.nix
-  # via specialArgs + extraSpecialArgs below.
+  # (umbriel, luciole, noctalia, noctalia-greeter, claude-code-nix, …) are
+  # reached as `inputs.<name>` from profiles/*.nix, modules/*.nix, hosts/*, and
+  # home.nix via specialArgs + extraSpecialArgs below.
   outputs =
     {
       self,
@@ -183,6 +172,7 @@
       home-manager,
       treefmt-nix,
       deploy-rs,
+      nix-topology,
       ...
     }@inputs:
     let
@@ -223,7 +213,7 @@
         ) pkgFiles;
 
       # Shared host builder. Every host gets profiles/base.nix and the
-      # home-manager module; desktop vs. server specifics (niri, Noctalia,
+      # home-manager module; desktop vs. server specifics (Umbriel, Noctalia,
       # full home.nix vs. lightweight CLI home-server.nix) are imported by the
       # host's chosen profile. Architecture is NOT hardcoded here — each host
       # declares `nixpkgs.hostPlatform` (x86_64-linux, aarch64-linux, …).
@@ -233,6 +223,7 @@
           specialArgs = { inherit inputs; };
           modules = [
             { nixpkgs.overlays = [ self.overlays.default ]; }
+            nix-topology.nixosModules.default
             ./profiles/base.nix
             ./hosts/${hostname}
 
@@ -257,10 +248,23 @@
         let
           pkgs = import nixpkgs {
             inherit system;
-            overlays = [ self.overlays.default ];
+            overlays = [
+              self.overlays.default
+              nix-topology.overlays.default
+            ];
+          };
+          topology = import nix-topology {
+            inherit pkgs;
+            modules = [
+              ./topology.nix
+              { inherit (self) nixosConfigurations; }
+            ];
           };
         in
-        lib.genAttrs pkgNames (name: pkgs.${name})
+        (lib.genAttrs pkgNames (name: pkgs.${name}))
+        // {
+          topology = topology.config.output;
+        }
         # The GitHub Pages project page, built from this tree: the config
         # excerpt, keybind reference, and recent changes are read from the
         # repo at build time, so the page cannot drift from the code.
@@ -333,10 +337,9 @@
       );
 
       # Flake checks run by `nix flake check` and CI: formatting + static
-      # analysis (nixfmt, statix, deadnix) on every system, plus NixOS VM
-      # integration tests for the canary and Outpost modules (#221). Umbriel
-      # config validation runs at build time via modules/umbriel-validate.nix
-      # (not here, so CI doesn't compile niri/noctalia/umbriel from source).
+      # analysis (nixfmt, statix, deadnix), Luau static typecheck for local
+      # Noctalia plugins against pinned `noctalia.d.luau` (#295), and NixOS VM
+      # integration tests for canary, Outpost, and impermanence (#221, #211).
       checks = lib.genAttrs systems (
         system:
         let
@@ -344,6 +347,17 @@
         in
         {
           formatting = treefmtEval.${system}.config.build.check self;
+          noctalia-plugins =
+            pkgs.runCommand "noctalia-plugins-luau-check"
+              {
+                nativeBuildInputs = [ pkgs.luau-lsp ];
+              }
+              ''
+                luau-lsp analyze \
+                  --defs="${inputs.noctalia-official-plugins}/noctalia.d.luau" \
+                  ${./assets/noctalia-plugins}
+                touch "$out"
+              '';
           canary-test = import ./tests/canary.nix { inherit pkgs; };
           outpost-test = import ./tests/outpost.nix { inherit pkgs; };
           impermanence-test = import ./tests/impermanence.nix { inherit pkgs inputs; };

@@ -1,4 +1,4 @@
-# Desktop / workstation profile (niri + Umbriel + Noctalia, PipeWire, GUI apps,
+# Desktop / workstation profile (Umbriel + Noctalia, PipeWire, GUI apps,
 # Docker, Ollama, USB restic backups, full home.nix).
 #
 # Shared across graphical machines; hardware-specific bits (disk UUIDs,

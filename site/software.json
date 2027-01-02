@@ -24,29 +24,28 @@
         "zoom"
       ],
       "AI": [
-        "lmstudio",
-        "anythingllm-desktop",
         "hermes-desktop",
-        "herdr-app"
+        "herdr-app",
+        "antigravity-hub"
       ],
       "Utilities": [
         "1password",
         "localsend",
         "cyberchef",
-        "rpi-imager",
         "spotify"
       ]
     },
     "tuis": {
-      "Editors and code": [
+      "Editors, files and code": [
         "neovim",
         "lazygit",
-        "lazydocker"
+        "lazydocker",
+        "jjui",
+        "yazi"
       ],
       "Coding agents": [
         "crush",
-        "antigravity-cli",
-        "herdr"
+        "antigravity-cli"
       ],
       "System": [
         "btop",
@@ -61,6 +60,7 @@
       "Shell": [
         "zsh",
         "starship",
+        "atuin",
         "zoxide",
         "fzf",
         "eza",
@@ -81,13 +81,15 @@
         "gum",
         "typst"
       ],
-      "Git and builds": [
+      "Code and builds": [
         "git",
+        "jujutsu",
         "gh",
         "gcc-wrapper",
         "gnumake",
         "railway",
-        "playdate-sdk"
+        "playdate-sdk",
+        "uv"
       ],
       "Nix": [
         "nh",
@@ -124,7 +126,6 @@
         "brightnessctl",
         "playerctl",
         "gpu-screen-recorder",
-        "xwayland-satellite",
         "swayidle",
         "unzip"
       ]
@@ -168,7 +169,12 @@
     "pbcopy": "wl-copy under its macOS name",
     "pbpaste": "wl-paste --no-newline under its macOS name",
     "voxtype-parakeet-model": "The Parakeet TDT 0.6b v3 speech model for dictation, each file pinned to one Hugging Face commit",
-    "zoom": "Set to native Wayland, with PipeWire screen sharing"
+    "zoom": "Set to native Wayland, with PipeWire screen sharing",
+    "antigravity-hub": "Runs natively on Wayland, and opens on Umbriel's wide workspace",
+    "atuin": "Ctrl-R searches a local SQLite history, with secrets filtered and sync off",
+    "jujutsu": "Uses the same identity and editor as Git",
+    "yazi": "y opens it and drops you in the folder you left; themed from the wallpaper",
+    "uv": "Installed declaratively so uvx works for GUI apps and MCP servers too"
   },
   "descriptions": {
     "noctalia": "Wayland desktop shell: bar, launcher, menus, notifications, lock screen and greeter",
@@ -180,8 +186,10 @@
     "signal-desktop": "End-to-end encrypted messenger",
     "discord": "Voice and text chat",
     "zoom": "Video calls",
-    "lmstudio": "Desktop app for downloading and running local LLMs",
-    "anythingllm-desktop": "Local RAG and agent chat desktop app"
+    "yazi": "Terminal file manager with image, PDF and archive previews",
+    "atuin": "Shell history in SQLite, with the directory, duration and exit code of every command",
+    "jujutsu": "Version control built around stacked changes, working on Git repos",
+    "uv": "Python package and project manager"
   },
   "files": {
     "umbriel": "home/umbriel.nix",
@@ -190,7 +198,12 @@
     "luciole": "home/noctalia.nix",
     "hermes-desktop": "home/ai.nix",
     "herdr-app": "home/ai.nix",
-    "cyberchef": "home/packages.nix"
+    "cyberchef": "home/packages.nix",
+    "atuin": "home/shell.nix",
+    "jujutsu": "home/shell.nix",
+    "jjui": "home/shell.nix",
+    "yazi": "home/shell.nix",
+    "uv": "home/packages.nix"
   },
   "modules": {
     "canary.nix": "Canarytokens host defense: honeyfiles, login tripwires and an auditd watcher, with every identifying detail randomized on the device",

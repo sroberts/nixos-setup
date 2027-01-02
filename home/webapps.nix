@@ -43,7 +43,7 @@ let
   # every launch focuses the app's open window instead of opening a second
   # one (see webappLaunch).
   #
-  # Window identity (for niri window rules / launch-or-focus): Chromium names
+  # Window identity (for Umbriel window rules / launch-or-focus): Chromium names
   # an `--app=URL` window's Wayland app-id
   #     chrome-<host>_<path>-<profile>
   # with '/' (and any other path-illegal char) replaced by '_'. Source:

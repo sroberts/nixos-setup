@@ -33,7 +33,7 @@ let
   #
   # Windows are found by app-id (ghostty `--class`, which must be a valid GTK
   # application id, hence the dots). The window rule that makes them
-  # fullscreen is in wayland.windowManager.niri.settings.window-rule.
+  # fullscreen is in programs.umbriel.settings.window_rule (home/umbriel.nix).
   screensaverAppId = "dev.sjr.screensaver";
 
   # Unlock-free grace window after the screensaver finishes placing its
