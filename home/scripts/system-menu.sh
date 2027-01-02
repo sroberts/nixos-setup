@@ -20,7 +20,6 @@ confirm() {
   [ "$answer" = "$1" ]
 }
 
-comp=$(active_compositor)
 profile=$(powerprofilesctl get 2>/dev/null || echo unknown)
 
 choice=$(
@@ -34,12 +33,13 @@ choice=$(
     "Wallpaper depth" "Manage foreground depth masks for desktop widgets" \
     "Power profile" "Currently: $profile" \
     "USB devices" "Approve, block, or copy USBGuard rules (Mod+Alt+U)" \
+    "Screen OCR" "Copy text from a screen region offline (Mod+Alt+Shift+S)" \
     "Night light" "Override colour temperature or toggle schedule" \
     "Toggle keep-awake" "Block sleep for long jobs; still locks + screen-off" \
     "Run backup now" "restic to the USB drive (asks for admin auth)" \
     "Open nixos-setup" "Terminal in ~/nixos-setup" \
     "Suspend" "Suspend, hibernating after the usual delay" \
-    "Log out" "Quit $comp" \
+    "Log out" "Quit Umbriel" \
     "Reboot" "Restart the machine" \
     "Power off" "Shut down the machine" |
     pick "System"
@@ -56,10 +56,7 @@ case "$choice" in
     exec screensaver
     ;;
   "Show keybinds")
-    case "$comp" in
-      umbriel) exec noctalia msg panel-toggle soul/umbriel-keybinds:panel ;;
-      *) exec niri msg action show-hotkey-overlay ;;
-    esac
+    exec noctalia msg panel-toggle soul/umbriel-keybinds:panel
     ;;
   "Displays")
     exec noctalia msg panel-toggle prponkshe/umbriel-displays:panel
@@ -86,6 +83,9 @@ case "$choice" in
     ;;
   "USB devices")
     exec usbguard-menu
+    ;;
+  "Screen OCR")
+    exec screen-ocr
     ;;
   "Night light")
     # Manual temperature overrides (Noctalia v5.7+ nightlight-temperature-set
@@ -169,11 +169,7 @@ case "$choice" in
     exec systemctl suspend-then-hibernate
     ;;
   "Log out")
-    # Both compositors show their own "really exit?" dialog, so no confirm().
-    case "$comp" in
-      umbriel) exec umbriel msg session-quit ;;
-      *) exec niri msg action quit ;;
-    esac
+    exec umbriel msg session-quit
     ;;
   "Reboot")
     confirm "Reboot" && exec systemctl reboot

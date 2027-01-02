@@ -11,39 +11,9 @@
 
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
-    # niri — compositor packages + NixOS/home-manager modules.
-    #
-    # This is niri-nix, NOT sodiboo/niri-flake. The swap happened because
-    # niri-flake's main has not moved since 2026-08-04 and cost us real
-    # breakage twice: it pins `libdisplay-info_0_2`, which nixpkgs removed, so
-    # it cannot follow our nixpkgs at all; and not following meant niri linked
-    # a different glibc from the system mesa it dlopens, which black-screened
-    # login after a nixpkgs bump. The standing fix for that — rebuilding niri
-    # from nixpkgs' recipe with niri-flake's source — is no longer needed.
-    #
-    # niri-nix builds against `libdisplay-info_0_3`, so it follows our nixpkgs
-    # cleanly: one nixpkgs in the closure, and niri/mesa/glibc stay in lockstep
-    # by construction rather than by workaround. It also tracks niri daily
-    # (source 2026-10-26 vs niri-flake's 2026-08-02), which picks up upstream's
-    # removal of the deprecated `systemctl --user import-environment` call.
-    #
-    # Trade-off: following nixpkgs forfeits niri-nix.cachix.org, so niri builds
-    # from source — exactly the cost we already paid under niri-flake. Keeping
-    # glibc aligned is worth more than the cache.
-    #
-    # Option namespaces differ from niri-flake: NixOS side is still
-    # `programs.niri.*`, but home-manager moved to
-    # `wayland.windowManager.niri.*` (see home.nix).
-    niri = {
-      url = "git+https://codeberg.org/BANanaD3V/niri-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # umbriel — Noctalia's own wlroots/SceneFX Wayland compositor, installed
-    # side-by-side with niri (pick either from noctalia-greeter's session
-    # menu / F3). Follows our nixpkgs for the same glibc/mesa lockstep reason
-    # as niri above — this forfeits noctalia.cachix.org and builds from source,
-    # keeping one nixpkgs in the closure.
+    # umbriel — Noctalia's wlroots/SceneFX Wayland compositor. Follows our
+    # nixpkgs so umbriel, mesa, and glibc stay in lockstep (one nixpkgs in the
+    # closure; forfeits noctalia.cachix.org and builds from source).
     umbriel = {
       url = "github:noctalia-dev/umbriel";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -86,6 +56,13 @@
     # noctalia-greeter`.
     noctalia-greeter = {
       url = "github:noctalia-dev/noctalia-greeter";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Noctalia-themed Plymouth boot splash (#283): transitions smoothly from
+    # cold boot and the LUKS passphrase prompt into noctalia-greeter.
+    noctalia-plymouth = {
+      url = "github:VuiMuich/noctalia-plymouth-theme";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

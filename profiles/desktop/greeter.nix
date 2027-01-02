@@ -1,4 +1,4 @@
-# Wayland session stack: niri, Umbriel, noctalia-greeter (greetd), XDG portals,
+# Wayland session stack: Umbriel, noctalia-greeter (greetd), XDG portals,
 # gpu-screen-recorder, GNOME keyring, and GVfs/udisks2/usbmuxd desktop plumbing.
 {
   inputs,
@@ -7,52 +7,25 @@
 }:
 {
   imports = [
-    # niri-nix exposes `nixosModules.default` (niri-flake used
-    # `nixosModules.niri`). The home-manager side is imported in
-    # home.nix alongside noctalia's and umbriel's.
-    inputs.niri.nixosModules.default
     inputs.umbriel.nixosModules.default
     inputs.noctalia-greeter.nixosModules.default
   ];
 
   ############################################################
-  # niri + umbriel + greetd (noctalia-greeter) login
+  # Umbriel + greetd (noctalia-greeter) login
   ############################################################
-  programs.niri.enable = true;
-  # Pin to niri-unstable: Quickshell-based shells (Noctalia and the ecosystem
-  # sharing its Wayland-protocol footprint) track niri's latest, and the
-  # stable tag lags.
-  #
-  # This comes straight from niri-nix now. The previous arrangement — taking
-  # niri-flake's source and rebuilding it with nixpkgs' recipe — existed only
-  # to work around niri-flake: it pins `libdisplay-info_0_2` (removed from
-  # nixpkgs), so it could not follow our nixpkgs, and the resulting glibc skew
-  # against the system mesa niri dlopens black-screened login. niri-nix builds
-  # against `libdisplay-info_0_3` and follows our nixpkgs, so niri, mesa and
-  # glibc share one nixpkgs by construction and the override is unnecessary.
-  #
-  # Cost is unchanged: following nixpkgs means no niri-nix.cachix.org hit, so
-  # niri builds from source — the same price the old workaround paid.
-  #
-  # No doCheck override: niri-nix's recipe already skips the sandbox-hostile
-  # EGL tests (`checkFlags = [ "--skip=::egl" ]`), and the rest of niri's
-  # cargo suite passes in the sandbox. (The home-manager side reuses this
-  # exact package via osConfig for `niri validate`, so it stays in sync.)
-  programs.niri.package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri-unstable;
-
   # Run Electron / Chromium apps natively on Wayland (via Ozone) instead of
   # XWayland so Slack, Obsidian, Discord, Signal, Spotify, and Chromium render
   # crisply at scale = 2.0 with native touchpad scrolling.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  # Side-by-side Wayland compositor from the Noctalia ecosystem. Its NixOS
-  # module registers `umbriel.desktop` in services.displayManager.sessionPackages
-  # (so noctalia-greeter lists both Niri and Umbriel in its session picker / F3),
-  # installs `umbriel.service` / `umbriel-session.target` (binding to
-  # graphical-session.target so Noctalia, swayidle, and voxtype start in both
-  # sessions), and wires `xdg-desktop-portal-umbriel` alongside niri's portals
-  # (dispatched per $XDG_CURRENT_DESKTOP, no conflict). Like niri-nix, it ships
-  # no polkit agent of its own, leaving Noctalia's native one uncontested.
+  # Wayland compositor from the Noctalia ecosystem. Its NixOS module registers
+  # `umbriel.desktop` in services.displayManager.sessionPackages (picked by
+  # noctalia-greeter), installs `umbriel.service` / `umbriel-session.target`
+  # (binding to graphical-session.target so Noctalia, swayidle, and voxtype
+  # start automatically), and wires `xdg-desktop-portal-umbriel` (whose
+  # umbriel-portals.conf already prefers `FileChooser=luciole;gtk`). Ships no
+  # polkit agent of its own, leaving Noctalia's native one uncontested.
   programs.umbriel.enable = true;
 
   # noctalia-greeter on tty1 — login screen mirroring Noctalia Shell's active
@@ -111,29 +84,10 @@
       ])
       ++ [
         # Registers luciole.portal + org.freedesktop.impl.portal.desktop.luciole
-        # so both Umbriel (whose umbriel-portals.conf already prefers
-        # `FileChooser=luciole;gtk`) and niri below use Luciole's file chooser
-        # instead of GTK's.
+        # so Umbriel (whose umbriel-portals.conf already prefers
+        # `FileChooser=luciole;gtk`) uses Luciole's file chooser instead of GTK's.
         inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
       ];
-    # Override niri's bundled niri-portals.conf to route FileChooser through
-    # Luciole while keeping niri's existing portal defaults intact.
-    config.niri = {
-      default = [
-        "gnome"
-        "gtk"
-      ];
-      "org.freedesktop.impl.portal.Access" = [ "gtk" ];
-      "org.freedesktop.impl.portal.Notification" = [ "gtk" ];
-      "org.freedesktop.impl.portal.Secret" = [
-        "oo7-portal"
-        "gnome-keyring"
-      ];
-      "org.freedesktop.impl.portal.FileChooser" = [
-        "luciole"
-        "gtk"
-      ];
-    };
   };
 
   # Screen recording backend for Noctalia's official `noctalia/screen_recorder`
