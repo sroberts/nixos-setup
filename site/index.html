@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nixos-setup: A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake</title>
+<meta name="description" content="A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake. Keyboard-first tiling, one themed shell, local AI, locked down by default, and rebuildable from git.">
+<link rel="canonical" href="https://sroberts.github.io/nixos-setup/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="nixos-setup">
+<meta property="og:description" content="A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.">
+<meta property="og:url" content="https://sroberts.github.io/nixos-setup/">
+<meta property="og:image" content="https://sroberts.github.io/nixos-setup/assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="nixos-setup">
+<meta name="twitter:description" content="A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.">
+<meta name="twitter:image" content="https://sroberts.github.io/nixos-setup/assets/social-preview.png">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="./">nixos-setup</a>
+    <nav aria-label="Sections">
+      <a href="#opinions">Opinions</a>
+      <a href="#stack">Stack</a>
+      <a href="#built">Built here</a>
+      <a href="#keys">Keys</a>
+      <a href="#borrow">Borrow</a>
+    </nav>
+    <a class="btn btn-quiet btn-sm" href="https://github.com/sroberts/nixos-setup">GitHub</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap" aria-labelledby="pitch">
+    <div class="hero-text">
+      <p class="meta">NixOS unstable · Umbriel · Noctalia v5 · MIT</p>
+      <h1 id="pitch">A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake</h1>
+    </div>
+    <div class="hero-side">
+      <p class="lede">Every choice is already made, from the compositor to the firewall, and each one sits next to a comment that says why. Wipe the disk, clone the repo, rebuild, and the same machine comes back.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/sroberts/nixos-setup">View on GitHub</a>
+        <a class="btn btn-quiet" href="#borrow">Borrow a piece</a>
+      </div>
+    </div>
+
+
+  </section>
+
+  <figure class="result wrap">
+    <img data-zoom data-shot="workspace" sizes="(max-width: 1264px) calc(100vw - 40px), 1136px" fetchpriority="high" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
+    <figcaption>Umbriel workspace: Ghostty at 0.92 opacity, blur, colors taken from the wallpaper</figcaption>
+  </figure>
+
+  <section class="sec wrap" aria-labelledby="problem">
+    <div class="rail"><h2 id="problem">The problem</h2></div>
+    <div class="body">
+      <p class="prose">A modern Linux desktop is hundreds of small decisions: which tiler, which bar, which launcher, how it locks, when it sleeps, where the backups go, what the firewall allows. Most setups make them one at a time, in dotfiles and hand-edited files that drift until nobody remembers why. This repo makes them once, in code, and keeps the reasoning with them.</p>
+    <figure class="term-fig">
+      <div class="term">
+      <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">{{EXCERPT_FILE}}</span><span class="term-meta">nix</span></div>
+<pre class="code"><code>{{EXCERPT}}</code></pre>
+      </div>
+      <figcaption>The idle block in <a class="path" href="{{EXCERPT_LINK}}">{{EXCERPT_FILE}}</a>, read from the repo when this page was built and unedited except for folds: every setting carries the reason it is set that way</figcaption>
+    </figure>
+    </div>
+  </section>
+
+  <section id="opinions" class="sec wrap" aria-labelledby="opinions-h">
+    <div class="rail"><h2 id="opinions-h">The opinions</h2><p>Six rules every file in the repo follows</p></div>
+    <div class="body">
+      <ul class="grid2">
+        <li><h3>Declared, or it doesn't exist</h3><p>No hand-edited config files and no <code>curl | sh</code> installers. What Nix can't own, like sign-ins and firmware updates, lands in a generated <code>~/TODO.md</code>.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/activation.nix">home/activation.nix</a></li>
+        <li><h3>Keyboard first, windows on a scrolling strip</h3><p>Umbriel lays windows out on a scrolling strip. One key per app focuses it if it's open and launches it if not, and every bind has a title in the <kbd>Super+Shift+/</kbd> overlay.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/umbriel.nix">home/umbriel.nix</a></li>
+        <li><h3>One shell for everything</h3><p>Noctalia draws the bar, launcher, menus, notifications, lock screen, and greeter, themed from the wallpaper. Every picker uses the same panel.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/noctalia.nix">home/noctalia.nix</a></li>
+        <li><h3>AI runs on the laptop first</h3><p>Ollama on the integrated GPU, offline push-to-talk dictation, and a popup that answers locally and hands off to Claude in one keystroke.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/ai.nix">home/ai.nix</a></li>
+        <li><h3>Locked down by default, even in public</h3><p>Unknown USB devices are blocked. Ports open only on Tailscale or while the app runs. Canary tripwires randomize their secrets on the device, so this public repo doesn't reveal them.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/modules/canary.nix">modules/canary.nix</a></li>
+        <li><h3>Toolchains belong to projects</h3><p>Each project carries a dev shell that direnv loads on <code>cd</code>. A global toolchain is only the fallback, and inside a project the dev shell wins.</p><a class="path" href="https://github.com/sroberts/nixos-setup/tree/main/templates">templates/</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="stack" class="sec wrap" aria-labelledby="stack-h">
+    <div class="rail"><h2 id="stack-h">The stack, and why</h2><p>Several picks came after the obvious choice broke. The comment in each file says what went wrong.</p></div>
+    <div class="body">
+      <div class="stack" role="table" aria-label="Stack choices">
+        <div class="row head" role="row"><span role="columnheader">Layer</span><span role="columnheader">Choice</span><span role="columnheader">Why</span></div>
+        <div class="row" role="row"><span role="cell">Base</span><span role="cell">NixOS unstable, one nixpkgs</span><span role="cell">Every input follows the same nixpkgs, so the compositor, mesa, and glibc always come from one set. A skew between them once black-screened the login. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/flake.nix">flake.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Kernel</span><span role="cell">6.18 LTS, pinned</span><span role="cell">7.3.0 froze on hibernate entry. Any kernel move gets a manual hibernate test before it merges. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/hosts/sjr-fw13/default.nix">hosts/sjr-fw13/default.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Compositor</span><span role="cell">Umbriel</span><span role="cell">A scrolling tiler from the same ecosystem as the shell. Its config is checked while Nix builds it, so a bad bind never reaches the login. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/umbriel.nix">home/umbriel.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Shell</span><span role="cell">Noctalia v5, as a user unit</span><span role="cell">Not a compositor autostart: a rebuild used to leave the old bar running next to the new one. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/noctalia.nix">home/noctalia.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Menus</span><span role="cell"><code>noctalia dmenu</code></span><span role="cell">No rofi, wofi, or fuzzel. One themed panel for every picker. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/system-menu.sh">home/scripts/system-menu.sh</a></span></div>
+        <div class="row" role="row"><span role="cell">Lock</span><span role="cell">Noctalia's lock, called directly</span><span role="cell">The shell ignores logind's lock signal, so <code>loginctl lock-session</code> would do nothing. Lid close, idle, and the screensaver all call <code>noctalia msg session lock</code>. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/umbriel.nix">home/umbriel.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Idle</span><span role="cell">Idle manager + power hooks</span><span role="cell">Timings are rewritten when the charger goes in or out. On AC it never sleeps, but it still locks and blanks. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/idle-timeouts.sh">home/scripts/idle-timeouts.sh</a></span></div>
+        <div class="row" role="row"><span role="cell">Keep-awake</span><span role="cell">logind sleep inhibitor</span><span role="cell">Deliberately not the shell's caffeine mode, which also blocks the lock screen. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/keepawake.sh">home/scripts/keepawake.sh</a></span></div>
+        <div class="row" role="row"><span role="cell">Power</span><span role="cell">power-profiles-daemon</span><span role="cell">Not TLP. power-saver on battery, balanced on AC, a manual performance pick left alone. Charging stops at 80%. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/hosts/sjr-fw13/default.nix">hosts/sjr-fw13/default.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Capture</span><span role="cell">Noctalia annotate + recorder</span><span role="cell">Region shots open in the shell's editor; recording is a pinned plugin on gpu-screen-recorder. No satty, grim, or wf-recorder. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/noctalia.nix">home/noctalia.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Dictation</span><span role="cell">voxtype + Parakeet, on CPU</span><span role="cell">Replaced Whisper, which returned empty transcripts on long clips. The model is pinned in the Nix store, not downloaded at start. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/pkgs/voxtype-parakeet-model.nix">pkgs/voxtype-parakeet-model.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Local LLMs</span><span role="cell">Ollama on ROCm</span><span role="cell">The Radeon 840M (<code>gfx1152</code>) runs as <code>gfx1150</code>. Models are listed in config and pulled on first start. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/profiles/desktop/ollama.nix">profiles/desktop/ollama.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Apps</span><span role="cell">Ghostty, Luciole, web apps</span><span role="cell">Web apps are declared, not installed from the browser, so there are no duplicate launchers nothing recognizes. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/webapps.nix">home/webapps.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Backups</span><span role="cell">restic, USB + Tailscale</span><span role="cell">Hourly to a USB drive, daily over the tailnet. The password lives on the machine, outside Nix, because the repo is public. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/profiles/desktop/backup.nix">profiles/desktop/backup.nix</a></span></div>
+        <div class="row" role="row"><span role="cell">Secrets</span><span role="cell">On the machine or in 1Password</span><span role="cell">Never in git. LUKS UUIDs and public keys are identifiers and are committed on purpose. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/SECURITY.md">SECURITY.md</a></span></div>
+        <div class="row" role="row"><span role="cell">Updates</span><span role="cell"><code>os-update</code> + weekly CI PR</span><span role="cell">Nothing activates on its own. Every bump is a branch, a build, a package diff, and a PR. <a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/.github/workflows/flake-update.yml">.github/workflows/flake-update.yml</a></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="built" class="sec wrap" aria-labelledby="built-h">
+    <div class="rail"><h2 id="built-h">Built here</h2><p>Where nothing off the shelf fit, the repo has its own tool, declared in Nix with pinned dependencies</p></div>
+    <div class="body">
+      <ul class="grid2 tools">
+        <li><h3><code>launch-or-focus</code><kbd>Super+Shift+B O S G M N A C</kbd></h3><p>Focus an app if it's open, cycle its windows on repeat presses, launch it if not. Matches Electron apps under both their Wayland and XWayland names.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/launch-or-focus.sh">home/scripts/launch-or-focus.sh</a></li>
+        <li><h3><code>system-menu</code><kbd>Super+Alt+Space</kbd></h3><p>Lock, keybinds, power profile, keep-awake, back up now, suspend, log out, reboot, in the shell's own picker. Nothing in it needs sudo.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/system-menu.sh">home/scripts/system-menu.sh</a></li>
+        <li><h3><code>webapp-launch</code><kbd>Super+Alt+W</kbd></h3><p>Each declared site opens in its own app window. The window's identity comes from the URL, so a second launch focuses the open one.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/webapps.nix">home/webapps.nix</a></li>
+        <li><h3><code>quick-ask</code><kbd>Super+Alt+A</kbd></h3><p>A floating prompt answered by the local fast model, with one keystroke to hand the question to Claude, a bigger local model, or the clipboard.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/quick-ask.sh">home/scripts/quick-ask.sh</a></li>
+        <li><h3>Dictation relay<kbd>hold Right Ctrl</kbd></h3><p>A sandboxed system service reads only Right Ctrl and relays press and release, so your user, and any AI agent running as you, can't read raw keystrokes.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/modules/voxtype-hotkey.nix">modules/voxtype-hotkey.nix</a></li>
+        <li><h3><code>screensaver</code><kbd>5 min idle</kbd></h3><p>A random spy-movie quote animated in a fullscreen terminal on every screen. Input within 5 seconds returns to the desktop; after that, every exit path locks first.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/screensaver.nix">home/screensaver.nix</a></li>
+        <li><h3><code>keepawake</code><kbd>Super+Alt+I</kbd></h3><p>Holds off sleep and lid-suspend for one job or until toggled off, while the screen still locks.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/keepawake.sh">home/scripts/keepawake.sh</a></li>
+        <li><h3><code>usbguard-menu</code><kbd>Super+Alt+U</kbd></h3><p>A notification when a device is blocked, a picker to allow it for this session, and a serial-free rule copied to the clipboard, ready to commit.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/usbguard-menu.sh">home/scripts/usbguard-menu.sh</a></li>
+        <li><h3>Backup status<kbd>bar widget</kbd></h3><p>A Noctalia plugin written for this repo: last snapshot age, free space, next run, a "back up now" button, and the logs.</p><a class="path" href="https://github.com/sroberts/nixos-setup/tree/main/assets/noctalia-plugins/backup-status">assets/noctalia-plugins/backup-status/</a></li>
+        <li><h3>Canary tripwires<kbd>sudo canary-setup</kbd></h3><p>Honeyfiles, fake cloud keys, and login tripwires, with everything that identifies them randomized on the device.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/modules/canary.nix">modules/canary.nix</a></li>
+        <li><h3><code>os-update</code><kbd>CLI</kbd></h3><p>Update inputs in a throwaway worktree, build, diff the packages, open a PR. Its partner <code>os-diff</code> shows what any past rebuild changed.</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/scripts/os-update.sh">home/scripts/os-update.sh</a></li>
+      </ul>
+      <div class="shots">
+        <figure class="big"><img data-zoom data-shot="system-menu" sizes="(max-width: 960px) 100vw, 600px" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>system-menu on <kbd>Super+Alt+Space</kbd></figcaption></figure>
+        <figure><img data-zoom data-shot="lockscreen" sizes="(max-width: 960px) 100vw, 300px" loading="lazy" alt="Noctalia lock screen with blurred wallpaper and a fingerprint prompt"><figcaption>Lock screen with fingerprint</figcaption></figure>
+        <figure><img data-zoom data-shot="desktop" sizes="(max-width: 960px) 100vw, 300px" loading="lazy" alt="Clean desktop with a full-width frosted Noctalia bar over the wallpaper"><figcaption>Noctalia bar, themed from the wallpaper</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="keys" class="sec wrap" aria-labelledby="keys-h">
+    <div class="rail"><h2 id="keys-h">Every keybind</h2><p>All {{KEYBIND_COUNT}}, read from <code>bindEntries</code> when the page is built, the same list that drives the compositor and its overlay</p><a class="path" href="https://github.com/sroberts/nixos-setup/blob/main/home/umbriel.nix">home/umbriel.nix</a></div>
+    <div class="body">
+      <div class="kb">
+{{KEYBINDS}}
+      </div>
+    </div>
+  </section>
+
+  <section id="design" class="sec wrap" aria-labelledby="design-h">
+    <div class="rail"><h2 id="design-h">How it fits together</h2><p>One flake, discovered hosts, shared profiles</p></div>
+    <div class="body">
+<pre class="panel tree" aria-label="Repository structure"><code>flake.nix
+├─ mkHost              every directory under hosts/, discovered, any architecture
+│  ├─ profiles/base    every machine: Nix policy, Tailscale, SSH, zsh, hardening
+│  ├─ profiles/desktop boot and power, backups, audio, greeter, Ollama, apps
+│  │  └─ home/         Umbriel, Noctalia, scripts, shell, AI, web apps
+│  ├─ profiles/server  headless: SSH, mDNS, zram, capped journald
+│  └─ hosts/&lt;name&gt;/    hardware, kernel, services only this machine runs
+├─ modules/            canary, outpost, impermanence, voxtype-hotkey
+├─ site/               this page, built from the repo by nix build .#site
+├─ pkgs/               local packages, as an overlay on every host
+└─ checks              format + lint, NixOS VM tests, every host evaluates</code></pre>
+      <ul class="grid2 principles">
+        <li><h3>A broken config fails the build, not the login</h3><p>Umbriel and Noctalia configs are validated while Nix builds them, so a typo stops <code>nh os switch</code> instead of leaving a black screen.</p></li>
+        <li><h3>Plugins are pinned and read-only</h3><p>Shell plugins come from pinned flake inputs and mount read-only with auto-update off, so the bar is the same on every rebuild.</p></li>
+        <li><h3>Machine state is not config</h3><p>Writable seeds, like the display layout and prompt theme, are copied once and left alone, so live tweaks survive rebuilds.</p></li>
+        <li><h3>Evaluating isn't working</h3><p>CI proves every host builds. A change is done only when it activates on the real machine, and sleep changes get a real hibernate.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="borrow" class="sec wrap" aria-labelledby="borrow-h">
+    <div class="rail"><h2 id="borrow-h">Borrow a piece</h2><p>Nix 2.19 or newer, with flakes enabled</p></div>
+    <div class="body">
+      <p class="prose">Scaffold a per-project dev shell (<code>python</code>, <code>node</code>, <code>rust</code>, or <code>go</code>) in an empty directory:</p>
+      <div class="panel code-block">
+        <div class="code-head"><span>shell</span><button type="button" class="copy" data-copy="qs">Copy</button></div>
+<pre id="qs"><code>nix flake init -t github:sroberts/nixos-setup#python
+git init &amp;&amp; git add -A
+nix develop -c python --version</code></pre>
+      </div>
+      <p class="prose">The last command prints the dev shell's Python version. The NixOS modules are exported by the flake, so your own flake can import them directly:</p>
+      <div class="panel code-block">
+        <div class="code-head"><span>flake.nix</span><button type="button" class="copy" data-copy="mod">Copy</button></div>
+<pre id="mod"><code>inputs.nixos-setup.url = "github:sroberts/nixos-setup";
+
+# in a NixOS configuration
+imports = [ inputs.nixos-setup.nixosModules.canary ];
+services.canary = { enable = true; user = "alice"; };</code></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Piece</th><th scope="col">Options</th><th scope="col">Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>nixosModules.canary</code></td><td><code>services.canary.*</code></td><td>Honeyfiles, PAM tripwires, auditd watcher</td></tr>
+            <tr><td><code>nixosModules.outpost</code></td><td><code>services.outpost.*</code></td><td>Outpost as a systemd service with a backup timer</td></tr>
+            <tr><td><code>nixosModules.voxtype-hotkey</code></td><td><code>services.voxtype-hotkey.*</code></td><td>Sandboxed push-to-talk relay, so dictation needs no <code>input</code> group</td></tr>
+            <tr><td><code>templates</code></td><td><code>#python</code> <code>#node</code> <code>#rust</code> <code>#go</code></td><td>Standalone dev shell flakes for direnv</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose">To take the whole desktop, fork it and follow <a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>. It's daily-driven on a Framework 13 AMD laptop, the same flake also runs a headless server, and <code>nix run .#new-host</code> adds your machine.</p>
+    </div>
+  </section>
+
+  <section class="sec wrap" aria-labelledby="changes-h">
+    <div class="rail"><h2 id="changes-h">Recently changed</h2><p>The newest entries in the changelog</p></div>
+    <div class="body">
+      <ul class="links changes">
+{{CHANGES}}
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec wrap" aria-labelledby="next">
+    <div class="rail"><h2 id="next">Read next</h2></div>
+    <div class="body">
+      <ul class="links">
+        <li><a href="https://github.com/sroberts/nixos-setup#readme">README</a><span>commands, layout, troubleshooting</span></li>
+        <li><a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a><span>install runbook</span></li>
+        <li><a href="https://github.com/sroberts/nixos-setup/blob/main/CLAUDE.md">CLAUDE.md</a><span>the full rationale, for agents and humans</span></li>
+        <li><a href="https://github.com/sroberts/nixos-setup/blob/main/CHANGELOG.md">CHANGELOG.md</a><span>every change, with the files it touched</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Code under the <a href="https://github.com/sroberts/nixos-setup/blob/main/LICENSE">MIT license</a>; wallpapers belong to their creators</p>
+  <p>Built from <a href="{{REV_HREF}}">{{REV_SHORT}}</a> · By <a href="https://github.com/sroberts">Scott J Roberts</a></p>
+</footer>
+
+<dialog class="lightbox" aria-label="Screenshot, full size">
+  <div class="lb-stage"><img class="lb-img" alt=""></div>
+  <div class="lb-bar">
+    <p class="lb-cap"></p>
+    <span class="lb-hint">Click the image for actual size</span>
+    <button type="button" class="lb-close">Close <kbd>Esc</kbd></button>
+  </div>
+</dialog>
+
+<script>
+document.querySelectorAll('button.copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var t = document.getElementById(b.dataset.copy).innerText;
+    navigator.clipboard.writeText(t).then(function () {
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    });
+  });
+});
+(function () {
+  var dlg = document.querySelector('.lightbox');
+  var stage = dlg.querySelector('.lb-stage');
+  var big = dlg.querySelector('.lb-img');
+  var cap = dlg.querySelector('.lb-cap');
+  var hint = dlg.querySelector('.lb-hint');
+  var current = null;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var morph = function (fn) {
+    if (!document.startViewTransition || calm.matches) { fn(); return; }
+    document.startViewTransition(fn);
+  };
+
+  document.querySelectorAll('img[data-zoom]').forEach(function (img) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'zoom';
+    btn.setAttribute('aria-label', 'View full size: ' + img.alt);
+    img.parentNode.insertBefore(btn, img);
+    btn.appendChild(img);
+    btn.addEventListener('click', function () { open(img); });
+  });
+
+  function open(img) {
+    current = img;
+    var fig = img.closest('figure');
+    var fc = fig && fig.querySelector('figcaption');
+    big.src = img.dataset.full || img.currentSrc || img.src;
+    big.alt = img.alt;
+    cap.textContent = fc ? fc.textContent : img.alt;
+    img.style.viewTransitionName = 'shot';
+    morph(function () {
+      img.style.viewTransitionName = '';
+      big.style.viewTransitionName = 'shot';
+      stage.classList.remove('actual');
+      dlg.showModal();
+    });
+  }
+
+  function close() {
+    if (!dlg.open) return;
+    var img = current;
+    stage.classList.remove('actual');
+    hint.textContent = 'Click the image for actual size';
+    stage.scrollTo(0, 0);
+    morph(function () {
+      big.style.viewTransitionName = '';
+      if (img) img.style.viewTransitionName = 'shot';
+      dlg.close();
+      if (img) img.closest('button').focus({ preventScroll: true });
+    });
+    setTimeout(function () { if (img) img.style.viewTransitionName = ''; }, 600);
+  }
+
+  big.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var r = big.getBoundingClientRect();
+    var fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    var on = stage.classList.toggle('actual');
+    hint.textContent = on ? 'Click the image to fit' : 'Click the image for actual size';
+    if (on) {
+      stage.scrollLeft = fx * stage.scrollWidth - stage.clientWidth / 2;
+      stage.scrollTop = fy * stage.scrollHeight - stage.clientHeight / 2;
+    }
+  });
+  stage.addEventListener('click', function (e) { if (e.target === stage) close(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+  dlg.querySelector('.lb-close').addEventListener('click', close);
+  dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+})();
+</script>
+</body>
+</html>

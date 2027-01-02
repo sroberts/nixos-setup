@@ -633,6 +633,14 @@ let
   ) { } bindEntries;
 in
 {
+  # The project page's keybind reference (`nix build .#site`) is built from
+  # this. It reads only title, category, and the bind key names, so
+  # evaluating it never forces the bind commands or their store paths.
+  my.umbriel.keybindDocs = map (e: {
+    inherit (e) title category;
+    keys = e.keys or (lib.concatStringsSep " / " (builtins.attrNames e.binds));
+  }) (builtins.filter (e: e ? category) bindEntries);
+
   my.umbriel.extraHeader = "# Umbriel Config GUI keybind groups: ${
     builtins.toJSON {
       groups = groupNames;

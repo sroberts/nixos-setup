@@ -1,0 +1,27 @@
+# nixos-setup
+
+> A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
+
+A daily-driven NixOS desktop with every choice made and explained in comments: the Umbriel scrolling tiler, Noctalia v5 as the single shell (bar, launcher, menus, lock, greeter), local Ollama and offline dictation, USBGuard and canary tripwires, restic backups, and per-project devShells. Nothing is hand-edited; the machine rebuilds from git. Runs on a Framework 13 AMD laptop, and the same flake manages a headless server (hosts auto-discovered from `hosts/`). Reusable NixOS modules (`outpost`, `canary`, `impermanence`) have VM tests. MIT licensed (wallpapers excluded). It is not a framework and exports no `nixosModules`: borrow modules by path or use the devShell templates.
+
+## Docs
+
+- [README](https://github.com/sroberts/nixos-setup#readme): pitch, reusable pieces, commands, layout, troubleshooting
+- [AGENTS.md / CLAUDE.md](https://github.com/sroberts/nixos-setup/blob/main/CLAUDE.md): rules, gotchas, architecture for coding agents
+- [INSTALL.md](https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md): Framework 13 install runbook
+- [hosts/README.md](https://github.com/sroberts/nixos-setup/blob/main/hosts/README.md): adding a host with `nix run .#new-host`
+- [hosts/sjr-outpost/README.md](https://github.com/sroberts/nixos-setup/blob/main/hosts/sjr-outpost/README.md): Pi 4 server runbook
+- [canary.md](https://github.com/sroberts/nixos-setup/blob/main/canary.md): Canarytokens module runbook
+- [backup.md](https://github.com/sroberts/nixos-setup/blob/main/backup.md): restic backup and restore
+- [provisioning.md](https://github.com/sroberts/nixos-setup/blob/main/provisioning.md): disko + impermanence
+
+## Reuse
+
+- [templates/](https://github.com/sroberts/nixos-setup/tree/main/templates): `nix flake init -t github:sroberts/nixos-setup#<python|node|rust|go>`
+- [modules/](https://github.com/sroberts/nixos-setup/tree/main/modules): self-contained NixOS modules
+
+## Project
+
+- [CHANGELOG.md](https://github.com/sroberts/nixos-setup/blob/main/CHANGELOG.md)
+- [Releases](https://github.com/sroberts/nixos-setup/releases)
+- [CONTRIBUTING.md](https://github.com/sroberts/nixos-setup/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/sroberts/nixos-setup/blob/main/SECURITY.md)

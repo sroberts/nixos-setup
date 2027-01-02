@@ -284,6 +284,18 @@
           };
         in
         lib.genAttrs pkgNames (name: pkgs.${name})
+        # The GitHub Pages project page, built from this tree: the config
+        # excerpt, keybind reference, and recent changes are read from the
+        # repo at build time, so the page cannot drift from the code.
+        # `.github/workflows/pages.yml` deploys it on every push to main.
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          site = pkgs.callPackage ./site {
+            src = self;
+            rev = self.rev or "main";
+            keybinds =
+              self.nixosConfigurations.sjr-fw13.config.home-manager.users.sroberts.my.umbriel.keybindDocs;
+          };
+        }
       );
 
       nixosConfigurations = lib.genAttrs hostNames mkHost;
