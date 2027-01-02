@@ -20,6 +20,7 @@ A daily-driven NixOS desktop with every choice made and explained in comments: t
 - [Apps](https://sroberts.github.io/quartermaster/apps/): graphical apps and declared web apps
 - [TUIs](https://sroberts.github.io/quartermaster/tuis/): full-screen terminal interfaces
 - [CLIs](https://sroberts.github.io/quartermaster/clis/): command-line tools
+- [Keys](https://sroberts.github.io/quartermaster/keys/): every Umbriel keybind
 - [Built here](https://sroberts.github.io/quartermaster/custom/): helper scripts, local packages, modules, the Noctalia plugin, and the system services the repo enables
 
 ## Reuse

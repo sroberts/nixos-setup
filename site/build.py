@@ -205,6 +205,12 @@ PAGES = [
         "Scripts, packages, modules and a shell plugin written for this repo, "
         "and the system services it turns on",
     ),
+    (
+        "keys",
+        "Keys",
+        "Every Umbriel keybind, from the same list that drives the compositor "
+        "and its overlay",
+    ),
 ]
 
 
@@ -238,7 +244,11 @@ def find_source(repo, name):
     return None
 
 
-def item(name, version, desc, note, href, path, rev, tag=None):
+def anchor(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def item(name, version, desc, note, href, path, rev, tag=None, id=None):
     title = f'<a href="{esc(href)}">{esc(name)}</a>' if href else esc(name)
     # A version of 0.0.0 is a placeholder some flakes report; leave it off.
     shown = version if version and version not in ("0.0.0", "0") else ""
@@ -254,7 +264,7 @@ def item(name, version, desc, note, href, path, rev, tag=None):
         f'<a class="path" href="{file_href(rev, path)}">{esc(path)}</a>' if path else ""
     )
     return (
-        f'<li><div class="sw-name">{title}{meta}</div>'
+        f'<li id="{anchor(id or name)}"><div class="sw-name">{title}{meta}</div>'
         f'<div class="sw-text">{text}{src}</div></li>'
     )
 
@@ -408,7 +418,10 @@ def software(repo, site, data, rev):
     gone = [f for f in mods if f not in files]
     if missing or gone:
         fail(f"site/software.json modules out of date: undescribed {missing}, removed {gone}")
-    rows = [item(f.removesuffix(".nix"), "", mods[f], None, "", f"modules/{f}", rev) for f in files]
+    rows = [
+        item(f.removesuffix(".nix"), "", mods[f], None, "", f"modules/{f}", rev, id=f"module-{f.removesuffix('.nix')}")
+        for f in files
+    ]
     sections.append(group("Modules", plural(len(rows), "module"), rows))
     n_custom += len(rows)
 
@@ -420,7 +433,7 @@ def software(repo, site, data, rev):
         slug = pl["id"].split("/")[-1]
         rows.append(
             item(pl["name"], pl.get("version", ""), sentence(pl.get("description", "")), None, "",
-                 f"assets/noctalia-plugins/{slug}", rev)
+                 f"assets/noctalia-plugins/{slug}", rev, id=f"plugin-{slug}")
         )
     sections.append(group("Noctalia plugins", plural(len(rows), "plugin") + ", pinned and mounted read-only", rows))
     n_custom += len(rows)
@@ -437,7 +450,7 @@ def software(repo, site, data, rev):
             continue
         desc = snotes.get(s["name"]) or sentence(s["description"])
         tag = "own module" if s.get("module") else None
-        rows.append(item(s["name"], "", desc, None, "", s.get("file"), rev, tag))
+        rows.append(item(s["name"], "", desc, None, "", s.get("file"), rev, tag, id=f"service-{s['name']}"))
     sections.append(
         group(
             "System services",
@@ -445,6 +458,7 @@ def software(repo, site, data, rev):
             rows,
         )
     )
+    n_custom += len(rows)
     pages["custom"] = ("\n\n".join(sections), n_custom)
     counts["custom"] = n_custom
     return pages, counts
@@ -480,6 +494,42 @@ def software_pages(site, out, pages, rev_href, short):
         (out / slug / "index.html").write_text(page)
 
 
+def keys_body(kb, count, rev):
+    src = f'<a class="path" href="{file_href(rev, "home/umbriel.nix")}">home/umbriel.nix</a>'
+    return (
+        '  <section class="sec wrap" aria-labelledby="binds">\n'
+        f'    <div class="rail"><h2 id="binds">Umbriel</h2><p>All {count}, read from '
+        "<code>bindEntries</code> when the page builds, grouped the way the "
+        f"overlay groups them</p>{src}</div>\n"
+        f'    <div class="body"><div class="kb">\n{kb}\n    </div></div>\n'
+        "  </section>"
+    )
+
+
+def check_links(out):
+    """Every relative link and #anchor between the built pages must resolve."""
+    ids, pages = {}, list(out.rglob("*.html"))
+    for f in pages:
+        ids[f] = set(re.findall(r'\sid="([^"]+)"', f.read_text()))
+    broken = []
+    for f in pages:
+        for href in re.findall(r'href="([^"]+)"', f.read_text()):
+            if re.match(r"[a-z]+:", href):
+                continue
+            path, _, frag = href.partition("#")
+            target = (f.parent / path).resolve() if path else f
+            if target.is_dir():
+                target = target / "index.html"
+            if not target.exists():
+                if target.suffix or path.endswith("/") or not path:
+                    broken.append(f"{f.relative_to(out)} -> {href}")
+                continue
+            if frag and target.suffix == ".html" and frag not in ids.get(target, set()):
+                broken.append(f"{f.relative_to(out)} -> {href}")
+    if broken:
+        fail("broken links between pages: " + ", ".join(sorted(broken)))
+
+
 def software_summary(counts):
     return "\n".join(
         f'<li><a href="{s}/">{esc(t)}</a><span>{counts[s]} · {esc(i)}</span></li>'
@@ -511,14 +561,15 @@ def main():
     sw_pages, sw_counts = software(
         a.repo, a.site, json.loads(a.software.read_text()), a.rev
     )
+    sw_pages["keys"] = (keys_body(kb, kb_count, a.rev), kb_count)
+    sw_counts["keys"] = kb_count
 
     for key, val in {
         "{{SOFTWARE}}": software_summary(sw_counts),
         "{{EXCERPT}}": code,
         "{{EXCERPT_LINK}}": link,
         "{{EXCERPT_FILE}}": spec["file"],
-        "{{KEYBINDS}}": kb,
-        "{{KEYBIND_COUNT}}": str(kb_count),
+        "{{CUSTOM_COUNT}}": str(sw_counts["custom"]),
         "{{CHANGES}}": changes(a.repo),
         "{{REV_HREF}}": rev_href,
         "{{REV_SHORT}}": short,
@@ -538,6 +589,7 @@ def main():
     for f in ["favicon.svg", "social-preview.png"]:
         shutil.copy(a.site / f, a.out / "assets" / f)
     (a.out / ".nojekyll").write_text("")
+    check_links(a.out)
 
 
 if __name__ == "__main__":

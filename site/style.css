@@ -332,3 +332,10 @@ html:has(.lightbox[open]) { overflow: hidden; }
   .sub-hero { padding-top: 40px; padding-bottom: 32px; }
 }
 .sw-name a { text-decoration: underline; text-decoration-color: var(--line-strong); }
+/* Arriving from a link on the main page: mark the entry */
+.sw > li { scroll-margin-top: 24px; }
+.sw > li:target { box-shadow: -14px 0 0 -12px var(--accent); }
+.tools h3 a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); }
+.tools h3 a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.stack .row a:not(.path) { color: inherit; text-decoration-color: var(--line-strong); }
+.stack .row a:not(.path):hover { color: var(--accent); text-decoration-color: currentColor; }
