@@ -276,8 +276,8 @@
       overlays.default = pkgsOverlay;
 
       # Self-contained modules another flake can import, e.g.
-      #   inputs.nixos-setup.url = "github:sroberts/nixos-setup";
-      #   imports = [ inputs.nixos-setup.nixosModules.canary ];
+      #   inputs.quartermaster.url = "github:sroberts/quartermaster";
+      #   imports = [ inputs.quartermaster.nixosModules.canary ];
       # The repo is public, so that fetch needs no token. This flake's own
       # hosts still build from the local clone and never take it as an input
       # (CONTRIBUTING.md). modules/impermanence.nix is left out: it imports
@@ -382,7 +382,7 @@
       # stays reproducible when cloned onto a machine without this config.
       #
       # On this machine, reference them by local path. Elsewhere,
-      # `nix flake init -t github:sroberts/nixos-setup#python` works too: the
+      # `nix flake init -t github:sroberts/quartermaster#python` works too: the
       # repo is public, so the fetch needs no token.
       templates =
         let
