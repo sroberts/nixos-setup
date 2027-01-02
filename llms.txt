@@ -1,8 +1,8 @@
 # nixos-setup
 
-> NixOS flake for a Framework 13 laptop and Raspberry Pi server.
+> An opinionated, reproducible Linux desktop, declared in one NixOS flake.
 
-Personal, daily-driven NixOS config for two hosts: `sjr-fw13` (x86_64-linux, Framework 13 AMD Ryzen AI 5 340, niri + Umbriel + Noctalia v5) and `sjr-outpost` (aarch64-linux, Raspberry Pi 4 running Outpost). Hosts are auto-discovered from `hosts/`. Every input follows one nixpkgs. Reusable NixOS modules (`outpost`, `canary`, `impermanence`) have VM tests. MIT licensed (wallpapers excluded). It is not a framework and exports no `nixosModules`: borrow modules by path or use the devShell templates.
+A daily-driven NixOS desktop with every choice made and explained in comments: niri + Umbriel scrolling tilers, Noctalia v5 as the single shell (bar, launcher, menus, lock, greeter), local Ollama and offline dictation, USBGuard and canary tripwires, restic backups, and per-project devShells. Nothing is hand-edited; the machine rebuilds from git. Runs on a Framework 13 AMD laptop, and the same flake manages a headless server (hosts auto-discovered from `hosts/`). Reusable NixOS modules (`outpost`, `canary`, `impermanence`) have VM tests. MIT licensed (wallpapers excluded). It is not a framework and exports no `nixosModules`: borrow modules by path or use the devShell templates.
 
 ## Docs
 

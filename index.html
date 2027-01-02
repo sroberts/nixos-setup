@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>nixos-setup: NixOS flake for a Framework 13 laptop and Raspberry Pi server</title>
-<meta name="description" content="NixOS flake for a Framework 13 laptop and Raspberry Pi server. Host auto-discovery, one nixpkgs, VM-tested modules, and devShell templates you can borrow.">
+<title>nixos-setup: An opinionated, reproducible Linux desktop, declared in one NixOS flake</title>
+<meta name="description" content="An opinionated, reproducible Linux desktop, declared in one NixOS flake. Keyboard-first tiling, one themed shell, local AI, locked down by default, and rebuildable from git.">
 <link rel="canonical" href="https://sroberts.github.io/nixos-setup/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="nixos-setup">
-<meta property="og:description" content="NixOS flake for a Framework 13 laptop and Raspberry Pi server.">
+<meta property="og:description" content="An opinionated, reproducible Linux desktop, declared in one NixOS flake.">
 <meta property="og:url" content="https://sroberts.github.io/nixos-setup/">
 <meta property="og:image" content="https://sroberts.github.io/nixos-setup/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="nixos-setup">
-<meta name="twitter:description" content="NixOS flake for a Framework 13 laptop and Raspberry Pi server.">
+<meta name="twitter:description" content="An opinionated, reproducible Linux desktop, declared in one NixOS flake.">
 <meta name="twitter:image" content="https://sroberts.github.io/nixos-setup/assets/social-preview.png">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="style.css">
@@ -25,7 +25,7 @@
 <header class="top">
   <a class="brand" href="https://github.com/sroberts/nixos-setup">sroberts/<strong>nixos-setup</strong></a>
   <nav aria-label="Sections">
-    <a href="#why">Why</a>
+    <a href="#opinions">Opinions</a>
     <a href="#borrow">Borrow</a>
     <a href="https://github.com/sroberts/nixos-setup">GitHub</a>
   </nav>
@@ -33,9 +33,9 @@
 
 <main>
   <section class="hero" aria-labelledby="pitch">
-    <p class="kicker">Personal config, daily-driven · x86_64-linux + aarch64-linux · MIT</p>
-    <h1 id="pitch">NixOS flake for a Framework 13 laptop and Raspberry Pi server.</h1>
-    <p class="lede">Two machines, one repo, and every choice explained in a comment next to the code. CI evaluates both hosts on every PR. Read it, lift the parts you need, and skip the rest.</p>
+    <p class="kicker">NixOS unstable · niri + Umbriel · Noctalia v5 · MIT</p>
+    <h1 id="pitch">An opinionated, reproducible Linux desktop, declared in one NixOS flake.</h1>
+    <p class="lede">Every choice is already made: the compositor, the shell, the keybinds, the idle timings, the backups, the firewall. Each one sits next to a comment that explains why. Wipe the disk, clone the repo, rebuild, and you get the same machine back.</p>
     <figure class="shot">
       <img src="assets/workspace.webp" width="2558" height="1439" alt="Umbriel scrolling workspace with translucent Ghostty running Neovim on the left and btop on the right">
       <figcaption>Umbriel workspace: Ghostty at 0.92 opacity, blur, Material You colors from the wallpaper.</figcaption>
@@ -44,48 +44,58 @@
 
   <section aria-labelledby="problem">
     <h2 id="problem"><span aria-hidden="true">01</span> The problem</h2>
-    <p>Put NixOS on a Framework 13 AMD (Ryzen AI 300) or a Raspberry Pi 4 and you rediscover the same fixes one at a time: a ROCm override for the <code>gfx1152</code> iGPU, hibernation onto encrypted swap, a kernel that survives hibernate, a Wayland shell that locks every time it should. This repo is one working answer to each, with the reasoning written down.</p>
+    <p>A modern Linux desktop is hundreds of small decisions: which tiler, which bar, which launcher, how it locks, when it sleeps, where the backups go, what the firewall allows. Most setups make them one at a time, in dotfiles and hand-edited files that drift until nobody remembers why. This repo makes them once, in code, and keeps the reasoning with them.</p>
   </section>
 
-  <section id="why" aria-labelledby="why-h">
-    <h2 id="why-h"><span aria-hidden="true">02</span> What makes it interesting</h2>
+  <section id="opinions" aria-labelledby="opinions-h">
+    <h2 id="opinions-h"><span aria-hidden="true">02</span> The opinions</h2>
     <ol class="notes">
       <li>
-        <h3>Hosts are discovered, not listed</h3>
-        <p><code>flake.nix</code> reads <code>./hosts</code> with <code>builtins.readDir</code>, and each host declares its own architecture. Adding a machine is <code>nix run .#new-host</code> and never touches <code>flake.nix</code>.</p>
-        <a href="https://github.com/sroberts/nixos-setup/blob/main/scripts/new-host.sh">scripts/new-host.sh</a>
+        <h3>Declared, or it doesn't exist</h3>
+        <p>No hand-edited config files and no <code>curl | sh</code> installers. What Nix can't own, like sign-ins and firmware updates, lands in a generated <code>~/TODO.md</code> instead of in someone's memory.</p>
+        <a href="https://github.com/sroberts/nixos-setup/blob/main/home/activation.nix">home/activation.nix</a>
       </li>
       <li>
-        <h3>One nixpkgs in the whole closure</h3>
-        <p>Every input follows nixpkgs, niri included. niri comes from niri-nix, which builds against current nixpkgs, so niri, mesa, and glibc can't drift apart and black-screen the login.</p>
-        <a href="https://github.com/sroberts/nixos-setup/blob/main/flake.nix">flake.nix</a>
+        <h3>Keyboard first, windows on a scrolling strip</h3>
+        <p>niri and Umbriel, the scrolling tilers, run side by side. <code>Super+Shift+letter</code> focuses an app if it's open and launches it if not. Every bind has a title, so the <code>Super+Shift+/</code> overlay reads like a cheat sheet.</p>
+        <a href="https://github.com/sroberts/nixos-setup/blob/main/home/niri.nix">home/niri.nix</a>
       </li>
       <li>
-        <h3>Tripwires that survive a public repo</h3>
-        <p>The Canarytokens module keeps only the mechanism in Nix. Token URLs, decoy paths, and env var names are randomized on the device under a root-only directory, so reading the source doesn't tell you which files are traps.</p>
+        <h3>One shell for everything</h3>
+        <p>Noctalia draws the bar, launcher, menus, notifications, lock screen, and login greeter, all themed from the wallpaper. There is no second launcher: every picker and the <code>Super+Alt+Space</code> system menu use the same panel.</p>
+        <a href="https://github.com/sroberts/nixos-setup/blob/main/home/noctalia.nix">home/noctalia.nix</a>
+      </li>
+      <li>
+        <h3>AI runs on the laptop first</h3>
+        <p>Ollama runs on the integrated GPU with models pulled declaratively. Push-to-talk dictation is offline. A <code>quick-ask</code> popup answers locally and hands off to Claude in one keystroke.</p>
+        <a href="https://github.com/sroberts/nixos-setup/blob/main/home/ai.nix">home/ai.nix</a>
+      </li>
+      <li>
+        <h3>Locked down by default, even in public</h3>
+        <p>Unknown USB devices are blocked. Firewall ports open only on Tailscale or only while the app runs. Canary tripwires randomize their secrets on the device, so reading this public repo doesn't reveal which files are traps.</p>
         <a href="https://github.com/sroberts/nixos-setup/blob/main/modules/canary.nix">modules/canary.nix</a>
       </li>
       <li>
-        <h3>Modules with VM tests</h3>
-        <p><code>nix flake check</code> boots NixOS VMs for the <code>canary</code>, <code>outpost</code>, and <code>impermanence</code> modules on every PR.</p>
-        <a href="https://github.com/sroberts/nixos-setup/tree/main/tests">tests/</a>
+        <h3>Toolchains belong to projects</h3>
+        <p>Each project carries its own dev shell, which direnv loads when you <code>cd</code> into it and unloads when you leave. A global toolchain (<code>mise</code>) is only the fallback, and inside a project the dev shell always wins.</p>
+        <a href="https://github.com/sroberts/nixos-setup/tree/main/templates">templates/</a>
       </li>
     </ol>
   </section>
 
   <section aria-labelledby="features">
-    <h2 id="features"><span aria-hidden="true">03</span> What's in it</h2>
+    <h2 id="features"><span aria-hidden="true">03</span> Small things, done properly</h2>
     <dl class="features">
-      <div><dt>Desktop</dt><dd>niri and Umbriel side by side, with the Noctalia v5 bar, launcher, lock screen, and greeter. Plugins are pinned and read-only.</dd></div>
-      <div><dt>Power</dt><dd>Idle timings that change between AC and battery, suspend-then-hibernate, an 80% charge cap, and <code>keepawake</code> for long jobs.</dd></div>
-      <div><dt>Local AI</dt><dd>Ollama on the Radeon 840M with models pulled declaratively, offline Parakeet push-to-talk dictation, and a <code>quick-ask</code> popup.</dd></div>
-      <div><dt>Backups</dt><dd>restic every hour to a USB drive and daily over Tailscale to the Pi, with a status widget in the bar.</dd></div>
-      <div><dt>Hardening</dt><dd>USBGuard default-block allowlist, a kernel sysctl baseline, firewall ports scoped to Tailscale or opened only on demand, and a sandboxed dictation hotkey relay.</dd></div>
-      <div><dt>Server</dt><dd>A headless Pi 4 running Outpost as a sandboxed systemd service, push-deployed from the laptop with automatic rollback.</dd></div>
+      <div><dt>Web apps as apps</dt><dd>Each site gets its own window and launcher entry, and a second launch focuses the open window instead of opening another.</dd></div>
+      <div><dt>A screensaver again</dt><dd>Animated spy-movie quotes in a fullscreen terminal. Dismiss it within 5 seconds and you're straight back to the desktop; after that it locks.</dd></div>
+      <div><dt>Sleep that knows the power cord</dt><dd>On battery it locks, blanks, and hibernates. On AC it locks and blanks but stays up for long jobs. <code>keepawake</code> covers the rest.</dd></div>
+      <div><dt>Backups nobody has to remember</dt><dd>restic every hour to a USB drive and daily over Tailscale, with a status widget and a "back up now" button in the bar.</dd></div>
+      <div><dt>Updates you can read</dt><dd><code>os-update</code> bumps every input on a branch, builds it, shows the package diff, and opens a PR. Nothing activates until you say so.</dd></div>
+      <div><dt>CI that boots VMs</dt><dd>Every PR formats, lints, evaluates every host, and boots NixOS VMs to test the reusable modules.</dd></div>
     </dl>
     <div class="gallery">
       <figure><img src="assets/desktop.webp" width="2558" height="1437" loading="lazy" alt="Clean desktop with a full-width frosted Noctalia bar over the wallpaper"><figcaption>Noctalia v5 bar</figcaption></figure>
-      <figure><img src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>system-menu (Mod+Alt+Space)</figcaption></figure>
+      <figure><img src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>System menu (Super+Alt+Space)</figcaption></figure>
       <figure><img src="assets/lockscreen.webp" width="2560" height="1440" loading="lazy" alt="Noctalia lock screen with blurred wallpaper and a fingerprint prompt"><figcaption>Lock screen with fingerprint</figcaption></figure>
     </div>
   </section>
@@ -104,22 +114,22 @@ nix develop -c python --version</code></pre>
       <table>
         <thead><tr><th scope="col">Piece</th><th scope="col">Options</th><th scope="col">Does</th></tr></thead>
         <tbody>
-          <tr><td><code>modules/outpost.nix</code></td><td><code>services.outpost.*</code></td><td>Outpost as a systemd service with a backup timer</td></tr>
           <tr><td><code>modules/canary.nix</code></td><td><code>services.canary.*</code></td><td>Honeyfiles, PAM tripwires, auditd watcher</td></tr>
           <tr><td><code>modules/impermanence.nix</code></td><td><code>fleet.impermanence.*</code></td><td>Opt-in Btrfs wipe-on-boot root with a <code>/persist</code> allowlist</td></tr>
+          <tr><td><code>modules/outpost.nix</code></td><td><code>services.outpost.*</code></td><td>Outpost as a systemd service with a backup timer</td></tr>
           <tr><td><code>templates/</code></td><td><code>#python</code> <code>#node</code> <code>#rust</code> <code>#go</code></td><td>Standalone devShell flakes for direnv</td></tr>
         </tbody>
       </table>
     </div>
-    <p>To run the whole config on your own hardware, fork it and follow <a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>.</p>
+    <p>To take the whole desktop, fork it and follow <a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>. It's daily-driven on a Framework 13 AMD laptop; the same flake also runs a headless server, and <code>nix run .#new-host</code> adds your machine.</p>
   </section>
 
   <section aria-labelledby="next">
     <h2 id="next"><span aria-hidden="true">05</span> Read next</h2>
     <ul class="links">
       <li><a href="https://github.com/sroberts/nixos-setup#readme">README</a>: commands, layout, troubleshooting</li>
-      <li><a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>: Framework 13 install runbook</li>
-      <li><a href="https://github.com/sroberts/nixos-setup/blob/main/hosts/sjr-outpost/README.md">Pi 4 server runbook</a></li>
+      <li><a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>: install runbook</li>
+      <li><a href="https://github.com/sroberts/nixos-setup/blob/main/CLAUDE.md">CLAUDE.md</a>: the full rationale, written for agents and humans</li>
       <li><a href="https://github.com/sroberts/nixos-setup/blob/main/CHANGELOG.md">CHANGELOG.md</a> and <a href="https://github.com/sroberts/nixos-setup/releases">releases</a></li>
     </ul>
   </section>
