@@ -38,7 +38,7 @@ code, pre { font-family: var(--mono); font-size: 0.9em; }
 }
 .brand { color: var(--muted); text-decoration: none; }
 .brand strong { color: var(--ink); }
-.top nav { display: flex; gap: 20px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .top nav a { color: var(--muted); text-decoration: none; }
 .top nav a:hover, .brand:hover strong { color: var(--accent); }
 
@@ -100,7 +100,39 @@ th { font-family: var(--mono); font-size: 13px; color: var(--muted); font-weight
 
 footer { margin-top: 64px; padding-top: 24px; padding-bottom: 48px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
 
+/* stack table */
+.stack { margin-top: 24px; border-top: 1px solid var(--rule); }
+.stack .row {
+  display: grid; grid-template-columns: 120px minmax(0, 15rem) minmax(0, 1fr); gap: 6px 24px;
+  padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 15px;
+}
+.stack .row span:nth-child(1) { font-family: var(--mono); font-size: 13px; color: var(--accent); padding-top: 2px; }
+.stack .row span:nth-child(2) { font-weight: 600; }
+.stack .row span:nth-child(3) { color: var(--muted); }
+.stack .head span { font-family: var(--mono); font-size: 12px !important; color: var(--muted) !important; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* built here */
+.tools { margin: 24px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.tools > div { padding: 18px 0; border-top: 1px dashed var(--rule); }
+.tools dt { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-weight: 700; }
+.tools dt code { background: none; padding: 0; font-size: 15px; }
+.tools dd { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+kbd {
+  font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink);
+  border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; white-space: nowrap;
+}
+dd kbd { font-size: 11.5px; }
+
+/* design */
+pre.tree { margin-top: 20px; font-size: 14px; line-height: 1.65; }
+.principles { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; }
+.principles li { color: var(--muted); font-size: 15.5px; padding-left: 14px; border-left: 2px solid var(--accent); }
+.principles strong { display: block; color: var(--ink); margin-bottom: 4px; }
+
 @media (max-width: 720px) {
+  .stack .row { grid-template-columns: 1fr; gap: 2px; }
+  .stack .head { display: none; }
+  .tools, .principles { grid-template-columns: 1fr; }
   body { font-size: 16px; }
   .features, .gallery { grid-template-columns: 1fr; }
   section { padding-top: 40px; }

@@ -26,6 +26,9 @@
   <a class="brand" href="https://github.com/sroberts/nixos-setup">sroberts/<strong>nixos-setup</strong></a>
   <nav aria-label="Sections">
     <a href="#opinions">Opinions</a>
+    <a href="#stack">Stack</a>
+    <a href="#built">Built here</a>
+    <a href="#design">Design</a>
     <a href="#borrow">Borrow</a>
     <a href="https://github.com/sroberts/nixos-setup">GitHub</a>
   </nav>
@@ -83,25 +86,75 @@
     </ol>
   </section>
 
-  <section aria-labelledby="features">
-    <h2 id="features"><span aria-hidden="true">03</span> Small things, done properly</h2>
-    <dl class="features">
-      <div><dt>Web apps as apps</dt><dd>Each site gets its own window and launcher entry, and a second launch focuses the open window instead of opening another.</dd></div>
-      <div><dt>A screensaver again</dt><dd>Animated spy-movie quotes in a fullscreen terminal. Dismiss it within 5 seconds and you're straight back to the desktop; after that it locks.</dd></div>
-      <div><dt>Sleep that knows the power cord</dt><dd>On battery it locks, blanks, and hibernates. On AC it locks and blanks but stays up for long jobs. <code>keepawake</code> covers the rest.</dd></div>
-      <div><dt>Backups nobody has to remember</dt><dd>restic every hour to a USB drive and daily over Tailscale, with a status widget and a "back up now" button in the bar.</dd></div>
-      <div><dt>Updates you can read</dt><dd><code>os-update</code> bumps every input on a branch, builds it, shows the package diff, and opens a PR. Nothing activates until you say so.</dd></div>
-      <div><dt>CI that boots VMs</dt><dd>Every PR formats, lints, evaluates every host, and boots NixOS VMs to test the reusable modules.</dd></div>
+  <section id="stack" aria-labelledby="stack-h">
+    <h2 id="stack-h"><span aria-hidden="true">03</span> The stack, and why</h2>
+    <p>Each layer was picked on purpose, and several were picked after the obvious choice broke. The comment next to each one in the repo says what went wrong.</p>
+    <div class="stack" role="table" aria-label="Stack choices">
+      <div class="row head" role="row"><span role="columnheader">Layer</span><span role="columnheader">Choice</span><span role="columnheader">Why</span></div>
+      <div class="row" role="row"><span role="cell">Base</span><span role="cell">NixOS unstable, one flake, one nixpkgs</span><span role="cell">Every input follows the same nixpkgs. niri comes from niri-nix because the old niri-flake pin skewed glibc against mesa and black-screened the login.</span></div>
+      <div class="row" role="row"><span role="cell">Kernel</span><span role="cell">6.18 LTS, pinned</span><span role="cell">7.3.0 froze on hibernate entry. Any kernel move now gets a manual hibernate test before it merges.</span></div>
+      <div class="row" role="row"><span role="cell">Compositor</span><span role="cell">niri + Umbriel, side by side</span><span role="cell">Two scrolling tilers, picked per session at the greeter. Every helper script detects which one is running and talks to it.</span></div>
+      <div class="row" role="row"><span role="cell">Shell</span><span role="cell">Noctalia v5, as a systemd user unit</span><span role="cell">Not a compositor autostart: a rebuild used to leave the old bar running next to the new one.</span></div>
+      <div class="row" role="row"><span role="cell">Menus</span><span role="cell"><code>noctalia dmenu</code></span><span role="cell">No rofi, wofi, or fuzzel. One themed panel for every picker.</span></div>
+      <div class="row" role="row"><span role="cell">Lock</span><span role="cell">Noctalia's lock, called directly</span><span role="cell">The shell ignores logind's lock signal, so <code>loginctl lock-session</code> would silently do nothing. Lid close, idle, and the screensaver all call <code>noctalia msg session lock</code>.</span></div>
+      <div class="row" role="row"><span role="cell">Idle</span><span role="cell">Noctalia idle manager + power hooks</span><span role="cell">Timings are rewritten when the charger goes in or out. On AC it never sleeps, but it still locks and blanks.</span></div>
+      <div class="row" role="row"><span role="cell">Keep-awake</span><span role="cell">logind sleep inhibitor</span><span role="cell">Deliberately not the shell's caffeine mode, which also blocks the lock screen.</span></div>
+      <div class="row" role="row"><span role="cell">Power</span><span role="cell">power-profiles-daemon, not TLP</span><span role="cell">power-saver on battery, balanced on AC, a manual performance pick left alone. Charging stops at 80%.</span></div>
+      <div class="row" role="row"><span role="cell">Capture</span><span role="cell">Noctalia annotate + gpu-screen-recorder</span><span role="cell">Region shots open in the shell's editor; recording is a pinned plugin. No satty, grim, or wf-recorder.</span></div>
+      <div class="row" role="row"><span role="cell">Dictation</span><span role="cell">voxtype + Parakeet TDT 0.6b, on CPU</span><span role="cell">Replaced Whisper, which returned empty transcripts on long clips. The model is pinned in the Nix store, not downloaded at start.</span></div>
+      <div class="row" role="row"><span role="cell">Local LLMs</span><span role="cell">Ollama on ROCm</span><span role="cell">The Radeon 840M (<code>gfx1152</code>) runs as <code>gfx1150</code>. Models are listed in config and pulled on first start.</span></div>
+      <div class="row" role="row"><span role="cell">Apps</span><span role="cell">Ghostty, Luciole, Chromium <code>--app</code></span><span role="cell">Web apps are declared, not installed from the browser, so there are no duplicate launchers nothing recognizes.</span></div>
+      <div class="row" role="row"><span role="cell">Backups</span><span role="cell">restic: hourly USB, daily over Tailscale</span><span role="cell">The repo password lives on the machine, outside Nix, because the repo is public.</span></div>
+      <div class="row" role="row"><span role="cell">Secrets</span><span role="cell">On the machine or in 1Password</span><span role="cell">Never in git. LUKS UUIDs and public keys are identifiers and are committed on purpose.</span></div>
+      <div class="row" role="row"><span role="cell">Updates</span><span role="cell"><code>os-update</code> + a weekly CI PR</span><span role="cell">Nothing activates on its own. Every bump is a branch, a build, a package diff, and a PR.</span></div>
+    </div>
+  </section>
+
+  <section id="built" aria-labelledby="built-h">
+    <h2 id="built-h"><span aria-hidden="true">04</span> Built here</h2>
+    <p>Where nothing off the shelf fit, the repo has its own tool. Each one is declared in Nix with pinned dependencies, not a loose script in a dotfile.</p>
+    <dl class="tools">
+      <div><dt><code>launch-or-focus</code><kbd>Super+Shift+B O S G M N A C</kbd></dt><dd>One key per app: focus it if it's open, cycle through its windows on repeat presses, launch it if not. It matches Electron apps under both their Wayland and XWayland names.</dd></div>
+      <div><dt><code>system-menu</code><kbd>Super+Alt+Space</kbd></dt><dd>Lock, keybinds, power profile, keep-awake, back up now, suspend, log out, reboot, in the shell's own picker. Nothing in it needs sudo.</dd></div>
+      <div><dt><code>webapp-launch</code><kbd>Super+Alt+W</kbd></dt><dd>Each declared site opens in its own app window. The window's identity comes from the URL, so a second launch focuses the open one.</dd></div>
+      <div><dt><code>quick-ask</code><kbd>Super+Alt+A</kbd></dt><dd>A floating prompt answered by the local fast model, with one keystroke to hand the question to Claude, a bigger local model, or the clipboard.</dd></div>
+      <div><dt>Dictation relay<kbd>hold Right Ctrl</kbd></dt><dd>A sandboxed system service reads only the Right Ctrl key and relays press and release. Your user, and any AI agent running as you, can't read raw keystrokes. <kbd>Super+Alt+V</kbd> dictates a prompt and cleans it up with the local model.</dd></div>
+      <div><dt><code>screensaver</code><kbd>5 min idle</kbd></dt><dd>A random spy-movie quote animated in a fullscreen terminal on every screen. Any input within 5 seconds returns to the desktop; after that, every exit path locks first.</dd></div>
+      <div><dt><code>keepawake</code><kbd>Super+Alt+I</kbd></dt><dd>Holds off sleep and lid-suspend for a job or until toggled off, while the screen still locks.</dd></div>
+      <div><dt><code>usbguard-menu</code><kbd>Super+Alt+U</kbd></dt><dd>A notification when a device is blocked, a picker to allow it for this session, and a copy button for a rule with the serial number stripped, ready to commit.</dd></div>
+      <div><dt>Backup status<kbd>bar widget</kbd></dt><dd>A Noctalia plugin written for this repo: last snapshot age, free space on the drive, next run, a "back up now" button, and the logs.</dd></div>
+      <div><dt>Canary tripwires<kbd>sudo canary-setup</kbd></dt><dd>A NixOS module for honeyfiles, fake cloud keys, and login tripwires, with everything identifying randomized on the device.</dd></div>
+      <div><dt><span><code>os-update</code> / <code>os-diff</code></span><kbd>CLI</kbd></dt><dd>Update inputs in a throwaway worktree, build, diff the packages, open a PR. <code>os-diff</code> shows what any past rebuild changed.</dd></div>
     </dl>
     <div class="gallery">
       <figure><img src="assets/desktop.webp" width="2558" height="1437" loading="lazy" alt="Clean desktop with a full-width frosted Noctalia bar over the wallpaper"><figcaption>Noctalia v5 bar</figcaption></figure>
-      <figure><img src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>System menu (Super+Alt+Space)</figcaption></figure>
+      <figure><img src="assets/system-menu.webp" width="2560" height="1440" loading="lazy" alt="Noctalia dmenu system menu listing lock, screensaver, displays, notes, and power profile actions"><figcaption>system-menu (Super+Alt+Space)</figcaption></figure>
       <figure><img src="assets/lockscreen.webp" width="2560" height="1440" loading="lazy" alt="Noctalia lock screen with blurred wallpaper and a fingerprint prompt"><figcaption>Lock screen with fingerprint</figcaption></figure>
     </div>
   </section>
 
+  <section id="design" aria-labelledby="design-h">
+    <h2 id="design-h"><span aria-hidden="true">05</span> How it fits together</h2>
+    <pre class="tree" aria-label="Repository structure"><code>flake.nix
+├─ mkHost              every directory under hosts/, discovered, any architecture
+│  ├─ profiles/base    every machine: Nix policy, Tailscale, SSH, zsh, hardening
+│  ├─ profiles/desktop boot and power, backups, audio, greeter, Ollama, apps
+│  │  └─ home/         compositors, Noctalia, scripts, shell, AI, web apps
+│  ├─ profiles/server  headless: SSH, mDNS, zram, capped journald
+│  └─ hosts/&lt;name&gt;/    hardware, kernel, services only this machine runs
+├─ modules/            canary, outpost, impermanence, voxtype-hotkey
+├─ pkgs/               local packages, as an overlay on every host
+└─ checks              format + lint, NixOS VM tests, every host evaluates</code></pre>
+    <ul class="principles">
+      <li><strong>A broken config fails the build, not the login.</strong> niri, Umbriel, and Noctalia configs are all validated while Nix builds them, so a typo stops <code>nh os switch</code> instead of leaving a black screen.</li>
+      <li><strong>Plugins are pinned and read-only.</strong> Shell plugins come from pinned flake inputs and mount read-only with auto-update off, so the bar is the same on every rebuild.</li>
+      <li><strong>Machine state is not config.</strong> Writable seeds, like display layout and prompt theme, are copied once and then left alone, so live tweaks survive rebuilds without the repo pretending to own them.</li>
+      <li><strong>Evaluating isn't working.</strong> CI proves every host builds. A change is done only when it activates on the real machine, and sleep changes get a real hibernate.</li>
+    </ul>
+  </section>
+
   <section id="borrow" aria-labelledby="borrow-h">
-    <h2 id="borrow-h"><span aria-hidden="true">04</span> Borrow a piece</h2>
+    <h2 id="borrow-h"><span aria-hidden="true">06</span> Borrow a piece</h2>
     <p>You need Nix 2.19 or newer with flakes enabled. Scaffold a per-project dev shell (<code>python</code>, <code>node</code>, <code>rust</code>, or <code>go</code>) in an empty directory:</p>
     <div class="code">
       <button type="button" class="copy" data-copy="qs">Copy</button>
@@ -125,7 +178,7 @@ nix develop -c python --version</code></pre>
   </section>
 
   <section aria-labelledby="next">
-    <h2 id="next"><span aria-hidden="true">05</span> Read next</h2>
+    <h2 id="next"><span aria-hidden="true">07</span> Read next</h2>
     <ul class="links">
       <li><a href="https://github.com/sroberts/nixos-setup#readme">README</a>: commands, layout, troubleshooting</li>
       <li><a href="https://github.com/sroberts/nixos-setup/blob/main/INSTALL.md">INSTALL.md</a>: install runbook</li>
