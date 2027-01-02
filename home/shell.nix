@@ -2,6 +2,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 {
@@ -86,6 +87,39 @@
   programs.eza = {
     enable = true;
     enableZshIntegration = true;
+  };
+
+  # yazi — fast Rust terminal file manager with native Ghostty Kitty-graphics
+  # image/PDF/SVG/archive previews (#292). `shellWrapperName = "y"` installs
+  # the zsh `y` function that changes the shell's cwd on exit. `theme` is left
+  # unset so Noctalia's community `yazi` template (home/noctalia.nix) can write
+  # `~/.config/yazi/flavors/noctalia.yazi/` and `~/.config/yazi/theme.toml`.
+  programs.yazi = {
+    enable = true;
+    enableZshIntegration = true;
+    shellWrapperName = "y";
+    extraPackages = with pkgs; [
+      poppler-utils # PDF previews (`pdftoppm`)
+      p7zip # archive previews (`7z`)
+      resvg # crisp SVG previews
+    ];
+    settings = {
+      mgr = {
+        ratio = [
+          1
+          3
+          4
+        ];
+        sort_by = "natural";
+        sort_dir_first = true;
+        show_hidden = false;
+        show_symlink = true;
+      };
+      preview = {
+        max_width = 1600;
+        max_height = 1200;
+      };
+    };
   };
 
   # bat — syntax-highlighted `cat` (see shellAliases above).
