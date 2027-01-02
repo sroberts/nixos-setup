@@ -51,6 +51,27 @@
     memoryPercent = 25;
   };
 
+  # Proactive OOM protection (#287): terminate runaway memory hogs before the
+  # Wayland session stalls during heavy ~22 GB Ollama + Nix build workloads.
+  # Note on swap thresholds: desktop hosts with hibernation-sized disk swap
+  # (~126 GiB) plus 25% zram (~24 GiB) have ~84% of total swap on slow disk;
+  # setting freeSwapThreshold = 80 / freeSwapKillThreshold = 75 triggers right
+  # after zram fills and spills into disk swap instead of thrashing 100+ GiB.
+  services.earlyoom = {
+    enable = true;
+    enableNotifications = true;
+    freeMemThreshold = 5;
+    freeMemKillThreshold = 2;
+    freeSwapThreshold = 80;
+    freeSwapKillThreshold = 75;
+    extraArgs = [
+      "--avoid"
+      "^(umbriel|niri|noctalia|pipewire|wireplumber|sshd|systemd|dbus-broker|ghostty)$"
+      "--prefer"
+      "^(cc1|cc1plus|rustc|ld|lld|nix|ollama|chromium)$"
+    ];
+  };
+
   # Automatic process niceness (CachyOS rules): deprioritizes background
   # compilers (`rustc`, `cc1`, `nix-daemon`) so Umbriel, PipeWire audio, and
   # Ghostty stay responsive during from-source rebuilds.
