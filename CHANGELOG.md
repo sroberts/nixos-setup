@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **Luau typecheck CI gate for local Noctalia plugins (`#295`)** (`flake.nix`, `assets/noctalia-plugins/.luaurc`, `assets/noctalia-plugins/backup-status/service.luau`): added `checks.<system>.noctalia-plugins` running `luau-lsp analyze` against the pinned `noctalia.d.luau` definitions from `inputs.noctalia-official-plugins` (and fixed a `LocalShadow` warning in `backup-status/service.luau`).
 - **`jujutsu` (`jj`) and `jjui` (`#294`)** (`home/shell.nix`): enabled `programs.jujutsu` (matching Git identity and `nvim` editor) and `programs.jjui` for native stacked-PR workflows.
 - **`atuin` SQLite shell history (`#293`)** (`home/shell.nix`, `profiles/home-server.nix`): enabled `programs.atuin` on both desktop and headless server profiles (`Ctrl-R` fuzzy SQLite history with `secrets_filter = true`, `--disable-up-arrow`, 100% local with `auto_sync = false`).
 - **`yazi` terminal file manager (`#292`)** (`home/shell.nix`, `home/noctalia.nix`): enabled `programs.yazi` with zsh `y` cwd-on-exit wrapper, PDF/archive/SVG preview tools (`poppler-utils`, `p7zip`, `resvg`) for Ghostty, and added `"yazi"` to Noctalia's `community_ids` for wallpaper-driven Material You theming.
