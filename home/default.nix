@@ -8,12 +8,7 @@
 {
   imports = [
     inputs.noctalia.homeModules.default
-    # niri-nix's home-manager module. niri-flake's NixOS module used to pull
-    # its home-manager side in implicitly; niri-nix keeps them separate, so it
-    # is imported explicitly here.
-    inputs.niri.homeModules.default
-    # Umbriel's home-manager module (`programs.umbriel.*`), installed
-    # side-by-side with niri.
+    # Umbriel's home-manager module (`programs.umbriel.*`).
     inputs.umbriel.homeModules.default
     # Luciole's home-manager module (`programs.luciole.*`), Noctalia's native
     # Wayland file manager (replaces Nautilus).
@@ -28,7 +23,6 @@
     ./screensaver.nix
     ./webapps.nix
     ./noctalia.nix
-    ./niri.nix
     ./umbriel.nix
     ./shell.nix
     ./ai.nix

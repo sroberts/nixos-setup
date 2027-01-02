@@ -174,7 +174,7 @@ let
   );
 
   hostDescriptions = {
-    sjr-fw13 = "Framework 13 AMD (Ryzen AI 5 340, Radeon 840M), niri + Umbriel + Noctalia v5";
+    sjr-fw13 = "Framework 13 AMD (Ryzen AI 5 340, Radeon 840M), Umbriel + Noctalia v5";
     sjr-outpost = "Raspberry Pi 4 (`aarch64-linux`), headless Outpost supervisor over Tailscale";
   };
 

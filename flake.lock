@@ -228,26 +228,6 @@
         "type": "github"
       }
     },
-    "niri": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798329812,
-        "narHash": "sha256-QYEMPrXnf0k4OXQ1hYnJXtGs4tNmgmziTZfw1UUWDQ0=",
-        "ref": "refs/heads/main",
-        "rev": "5a6bc617fd9c36b1486d394ae749e939331e607e",
-        "revCount": 244,
-        "type": "git",
-        "url": "https://codeberg.org/BANanaD3V/niri-nix"
-      },
-      "original": {
-        "type": "git",
-        "url": "https://codeberg.org/BANanaD3V/niri-nix"
-      }
-    },
     "nix-index-database": {
       "inputs": {
         "nixpkgs": [
@@ -486,7 +466,6 @@
         "impermanence": "impermanence",
         "lazyvim-starter": "lazyvim-starter",
         "luciole": "luciole",
-        "niri": "niri",
         "nix-index-database": "nix-index-database",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
