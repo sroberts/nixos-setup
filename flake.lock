@@ -228,26 +228,6 @@
         "type": "github"
       }
     },
-    "niri": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798329812,
-        "narHash": "sha256-QYEMPrXnf0k4OXQ1hYnJXtGs4tNmgmziTZfw1UUWDQ0=",
-        "ref": "refs/heads/main",
-        "rev": "5a6bc617fd9c36b1486d394ae749e939331e607e",
-        "revCount": 244,
-        "type": "git",
-        "url": "https://codeberg.org/BANanaD3V/niri-nix"
-      },
-      "original": {
-        "type": "git",
-        "url": "https://codeberg.org/BANanaD3V/niri-nix"
-      }
-    },
     "nix-index-database": {
       "inputs": {
         "nixpkgs": [
@@ -405,6 +385,26 @@
         "type": "github"
       }
     },
+    "noctalia-plymouth": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793561410,
+        "narHash": "sha256-0wQ1CKB4ezPzCwdQRmCHs+/gf2x37ay2t43LcPh1DNk=",
+        "owner": "VuiMuich",
+        "repo": "noctalia-plymouth-theme",
+        "rev": "c449d9fc9db4278ba19649e97fd042cb08b456d5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "VuiMuich",
+        "repo": "noctalia-plymouth-theme",
+        "type": "github"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -466,7 +466,6 @@
         "impermanence": "impermanence",
         "lazyvim-starter": "lazyvim-starter",
         "luciole": "luciole",
-        "niri": "niri",
         "nix-index-database": "nix-index-database",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
@@ -474,6 +473,7 @@
         "noctalia-community-plugins": "noctalia-community-plugins",
         "noctalia-greeter": "noctalia-greeter",
         "noctalia-official-plugins": "noctalia-official-plugins",
+        "noctalia-plymouth": "noctalia-plymouth",
         "rust-overlay": "rust-overlay",
         "treefmt-nix": "treefmt-nix",
         "umbriel": "umbriel"

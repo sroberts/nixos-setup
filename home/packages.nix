@@ -52,6 +52,7 @@
     config.my.scripts.quickAsk
     config.my.scripts.localsendShare
     config.my.scripts.usbguardMenu
+    config.my.scripts.screenOcr
     glow
     gh
     railway

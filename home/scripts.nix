@@ -12,7 +12,7 @@
   ...
 }:
 let
-  inherit (import ./lib/compositor.nix) compositorDetectFn shQuoteCmdFn;
+  inherit (import ./lib/compositor.nix) shQuoteCmdFn;
   onAcFn = builtins.readFile ./scripts/on-ac.sh;
 
   # wishlist (charmbracelet) — SSH + Tailscale directory wrapper. Derives the
@@ -61,29 +61,26 @@ let
   };
 
   # launch-or-focus <app-id-regex> <command…> — jump to or cycle matching
-  # windows across niri and Umbriel, or spawn through the active compositor.
+  # windows in Umbriel, or spawn through Umbriel.
   launchOrFocus = pkgs.writeShellApplication {
     name = "launch-or-focus";
     runtimeInputs = [
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
       pkgs.jq
     ];
-    text =
-      compositorDetectFn + "\n" + shQuoteCmdFn + "\n" + builtins.readFile ./scripts/launch-or-focus.sh;
+    text = shQuoteCmdFn + "\n" + builtins.readFile ./scripts/launch-or-focus.sh;
   };
 
   # Default URL handler (xdg.mimeApps): opens links in Chromium and focuses the
-  # normal browser window across niri and Umbriel.
+  # normal browser window in Umbriel.
   openLink = pkgs.writeShellApplication {
     name = "open-link";
     runtimeInputs = [
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
       pkgs.chromium
       pkgs.jq
     ];
-    text = compositorDetectFn + "\n" + builtins.readFile ./scripts/open-link.sh;
+    text = builtins.readFile ./scripts/open-link.sh;
   };
 
   # System menu (Mod+Alt+Space) via `noctalia dmenu`.
@@ -91,17 +88,17 @@ let
     name = "system-menu";
     runtimeInputs = [
       config.programs.noctalia.package
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
       config.programs.ghostty.package
       osConfig.services.power-profiles-daemon.package
       config.my.scripts.screensaver
       quickAsk
       usbguardMenu
+      screenOcr
       pkgs.systemd
       pkgs.util-linux # mountpoint
     ];
-    text = compositorDetectFn + "\n" + builtins.readFile ./scripts/system-menu.sh;
+    text = builtins.readFile ./scripts/system-menu.sh;
   };
 
   # keepawake — inhibit sleep + lid-switch suspend without inhibiting `idle`
@@ -237,6 +234,24 @@ let
     ];
     text = builtins.readFile ./scripts/usbguard-menu.sh;
   };
+
+  # Offline Wayland screen OCR (#284): drag a region with slurp, capture with
+  # grim, run English-only tesseract (~15 MiB vs ~1 GiB for all 129 languages),
+  # copy to clipboard, and toast a preview via Noctalia v5.
+  screenOcr = pkgs.writeShellApplication {
+    name = "screen-ocr";
+    runtimeInputs = [
+      config.programs.noctalia.package
+      pkgs.grim
+      pkgs.slurp
+      (pkgs.tesseract.override { enableLanguages = [ "eng" ]; })
+      pkgs.wl-clipboard
+      pkgs.gawk
+      pkgs.gnused
+      pkgs.coreutils
+    ];
+    text = builtins.readFile ./scripts/screen-ocr.sh;
+  };
 in
 {
   my.scripts = {
@@ -258,6 +273,7 @@ in
       localsendShare
       usbguardNotify
       usbguardMenu
+      screenOcr
       ;
   };
 

@@ -28,7 +28,7 @@ Several of these were picked after the obvious choice broke; the comment next to
 |---|---|---|
 | Base | NixOS unstable, one flake, one nixpkgs | Every input follows the same nixpkgs, so the compositor, mesa, and glibc always come from one set. A skew between them once black-screened the login ([flake.nix](flake.nix)). |
 | Kernel | 6.18 LTS, pinned | 7.3.0 froze on hibernate entry. Any kernel move gets a manual hibernate test ([hosts/sjr-fw13/default.nix](hosts/sjr-fw13/default.nix)). |
-| Compositor | Umbriel | A scrolling tiler from the same ecosystem as the shell, with its config checked at build time ([home/umbriel.nix](home/umbriel.nix)). niri stays installed as a fallback while Umbriel is in development: pick it at the greeter, and the helper scripts detect which one is running ([home/niri.nix](home/niri.nix)). |
+| Compositor | Umbriel | A scrolling tiler from the same ecosystem as the shell, with its config checked at build time ([home/umbriel.nix](home/umbriel.nix)). |
 | Shell | Noctalia v5, as a systemd user unit | Not a compositor autostart: a rebuild used to leave the old bar running next to the new one ([home/noctalia.nix](home/noctalia.nix)). |
 | Menus | `noctalia dmenu` | No rofi, wofi, or fuzzel. One themed panel for every picker. |
 | Lock | Noctalia's lock, called directly | The shell ignores logind's lock signal, so `loginctl lock-session` would do nothing. Lid close, idle, and the screensaver all call `noctalia msg session lock`. |
@@ -168,9 +168,9 @@ After every config edit you intend to keep, commit it. The repo is the source of
 | `flake.nix` | Inputs, host auto-discovery (`mkHost`), and the `formatter`, `checks`, `packages`, `overlays`, `apps`, `deploy`, and `templates` outputs. lanzaboote is commented out until [secure-boot.md](secure-boot.md). |
 | `treefmt.nix` | Formatter and lint config (`deadnix`, `statix`, `nixfmt`) behind `nix fmt` and `nix flake check`. |
 | `profiles/base.nix` | Every host: Nix/GC policy, `nh`, locale, Tailscale, key-only SSH, Avahi, `zsh`, the user, core CLI tools, kernel hardening. |
-| `profiles/desktop.nix` + `profiles/desktop/` | Laptop/desktop stack: boot and power, backups, audio and network, greeter, Ollama, GUI apps. |
+| `profiles/desktop.nix` + `profiles/desktop/` | Laptop/desktop stack: boot and power (Plymouth, scx_bpfland, earlyoom), backups, audio and network, greeter, Ollama, GUI apps. |
 | `profiles/server.nix` | Headless stack: NetworkManager, LAN + tailnet SSH, mDNS, `zramSwap`, capped journald, and `profiles/home-server.nix`. |
-| `home.nix` + `home/` | Desktop home-manager config: compositors, Noctalia, helper scripts, shell, AI tools, web apps, packages, activation hooks. |
+| `home.nix` + `home/` | Desktop home-manager config: Umbriel, Noctalia, helper scripts, shell, AI tools, web apps, packages, activation hooks. |
 | `pkgs/` | Standalone `callPackage` derivations, exposed as `overlays.default` and `packages.<system>`. |
 | `modules/` | Reusable NixOS modules: `outpost`, `canary`, `impermanence`, `voxtype-hotkey`, and the `umbriel-validate` home-manager module. |
 | `tests/` | NixOS VM tests wired into `checks.<system>`. |

@@ -257,13 +257,7 @@
             #   starship — NOT here any more: v5 moved it to the community
             #              catalog (see community_ids below). Listed here it is
             #              silently skipped and the palette is never injected.
-            #   niri     — migrated: the `include "noctalia.kdl"` line is added
-            #              declaratively via wayland.windowManager.niri
-            #              .extraConfig (see the niri block below), so
-            #              apply.sh's has-include grep short-circuits and only
-            #              noctalia.kdl gets written (as a regular file, not
-            #              through HM). (issue #62)
-            #   umbriel  — same read-only HM symlink pattern: `include.optional
+            #   umbriel  — read-only HM symlink pattern: `include.optional
             #              .files = [ "noctalia.toml" ]` is declared in
             #              programs.umbriel.settings below, so apply.sh's
             #              rewritten buffer matches config.toml byte-for-byte
@@ -275,7 +269,6 @@
             "btop"
             "ghostty"
             "luciole"
-            "niri"
             "umbriel"
           ];
           # Community templates are fetched from api.noctalia.dev/templates at

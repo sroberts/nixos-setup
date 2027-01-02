@@ -7,7 +7,7 @@
   ...
 }:
 let
-  inherit (import ./lib/compositor.nix) compositorDetectFn shQuoteCmdFn;
+  inherit (import ./lib/compositor.nix) shQuoteCmdFn;
   # Screensaver, Omarchy-style: a random spy- or hacker-movie quote, animated by
   # terminaltexteffects (`tte`) with a random effect per pass, in a
   # fullscreen black ghostty on every output, mirrored: every screen plays the
@@ -97,32 +97,18 @@ let
     name = "screensaver-dismiss";
     runtimeInputs = [
       config.programs.noctalia.package
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
       pkgs.jq
       pkgs.coreutils
     ];
     text = ''
-      ${compositorDetectFn}
       ${screensaverGraceFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
       dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
-      comp=$(active_compositor)
 
-      case "$comp" in
-        niri)
-          mapfile -t windows < <(niri msg -j windows \
-            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
-          ;;
-        umbriel)
-          mapfile -t windows < <(umbriel windows --json \
-            | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
-          ;;
-        *)
-          exit 0
-          ;;
-      esac
+      mapfile -t windows < <(umbriel windows --json \
+        | jq -r --arg a "$app_id" '.[] | select(.app_id == $a) | .id')
       [ "''${#windows[@]}" -gt 0 ] || exit 0
 
       if [ -d "$dir" ] && { [ -e "$dir/grace-dismiss" ] || in_grace "$dir"; }; then
@@ -142,14 +128,7 @@ let
         fi
       fi
 
-      case "$comp" in
-        niri)
-          for id in "''${windows[@]}"; do niri msg action close-window --id "$id" || true; done
-          ;;
-        umbriel)
-          for id in "''${windows[@]}"; do umbriel msg window-close "$id" || true; done
-          ;;
-      esac
+      for id in "''${windows[@]}"; do umbriel msg window-close "$id" || true; done
     '';
   };
 
@@ -184,17 +163,14 @@ let
       pkgs.gnused
       pkgs.jq
       config.programs.noctalia.package # on_exit's lock
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
     ];
     text = ''
-      ${compositorDetectFn}
       ${screensaverGraceFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
       dir=$1
       index=$2
-      comp=$(active_compositor)
 
       stop_tte() {
         if [ -n "''${tte_pid:-}" ]; then kill "$tte_pid" 2>/dev/null || true; fi
@@ -253,35 +229,14 @@ let
       }
 
       is_screensaver_focused() {
-        case "$comp" in
-          niri)
-            niri msg -j focused-window | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
-            ;;
-          umbriel)
-            umbriel focused-window --json 2>/dev/null | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
-            ;;
-          *)
-            return 0
-            ;;
-        esac
+        umbriel focused-window --json 2>/dev/null | jq -e --arg a "$app_id" '.app_id == $a' >/dev/null
       }
 
-      # Focus watching is event-driven. Asking the compositor on every tick
-      # meant a `niri msg`/`umbriel` call plus `jq` every 0.1 s, about 20
-      # processes a second per output for the whole idle period. Instead,
-      # each window holds the compositor's event stream open on fd $ev
-      # (niri's event-stream; Umbriel's subscribe, whose windows family
-      # reports focus changes) and runs is_screensaver_focused only after an
-      # event arrives. `read -t 0` is a builtin, so an idle tick forks
-      # nothing. A slow fallback check every ~2 s (20 ticks) covers anything
-      # no event reports, such as the session lock taking the keyboard, and
-      # carries on alone if the stream dies (EOF).
+      # Focus watching is event-driven: each window holds Umbriel's event
+      # stream open on fd $ev and runs is_screensaver_focused only after an
+      # event arrives, with a ~2 s fallback check covering session locks.
       start_focus_watch() {
-        case "$comp" in
-          niri) exec {ev}< <(exec niri msg -j event-stream 2>/dev/null) ;;
-          umbriel) exec {ev}< <(exec umbriel subscribe windows,workspaces,layers 2>/dev/null) ;;
-          *) return 0 ;;
-        esac
+        exec {ev}< <(exec umbriel subscribe windows,workspaces,layers 2>/dev/null)
         ev_pid=$!
       }
       # Succeeds when focus is worth checking: an event arrived, or the
@@ -471,39 +426,26 @@ let
     name = "screensaver";
     runtimeInputs = [
       config.programs.noctalia.package
-      osConfig.programs.niri.package
       osConfig.programs.umbriel.package
       pkgs.jq
       pkgs.coreutils
     ];
     text = ''
-      ${compositorDetectFn}
       ${shQuoteCmdFn}
       ${screensaverNowMsFn}
 
       app_id=${lib.escapeShellArg screensaverAppId}
       dir="''${XDG_RUNTIME_DIR:-/tmp}/screensaver"
-      comp=$(active_compositor)
 
       ids() {
-        case "$comp" in
-          niri)
-            niri msg -j windows | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
-            ;;
-          umbriel)
-            umbriel windows --json | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
-            ;;
-        esac
+        umbriel windows --json | jq -r --arg a "$app_id" '[.[] | select(.app_id == $a) | .id] | sort[]'
       }
 
       if [ "''${1:-}" = "--stop" ]; then
         exec ${lib.getExe screensaverDismiss}
       fi
 
-      case "$comp" in
-        niri | umbriel) ;;
-        *) exit 0 ;;
-      esac
+      [ -S "''${UMBRIEL_SOCKET:-}" ] || exit 0
 
       # Under the lock screen nobody would see it, and it would still be
       # there after unlock.
@@ -534,35 +476,20 @@ let
       # paired across the spawn and placement loops.
       outputs=()
       sizes=()
-      case "$comp" in
-        niri)
-          while read -r name size; do
-            outputs+=("$name")
-            sizes+=("$size")
-          done < <(niri msg -j outputs \
-            | jq -r 'to_entries | sort_by(.key)[]
-                | select(.value.current_mode != null and .value.logical != null)
-                | "\(.key) \([(.value.logical.width / (0.8 * 64)), (.value.logical.height / (1.76 * 18))]
-                    | [min, 12] | max | floor)"')
-          home=$(niri msg -j focused-output | jq -r '.name')
-          ;;
-        umbriel)
-          while read -r name size; do
-            outputs+=("$name")
-            sizes+=("$size")
-          done < <(umbriel outputs --json \
-            | jq -r 'sort_by(.name)[]
-                | select(.enabled and .logical_size.width > 0 and .logical_size.height > 0)
-                | "\(.name) \([(.logical_size.width / (0.8 * 64)), (.logical_size.height / (1.76 * 18))]
-                    | [min, 12] | max | floor)"')
-          home=$(umbriel outputs --json | jq -r 'first(.[] | select(.focused) | .name) // empty')
-          ;;
-      esac
+      while read -r name size; do
+        outputs+=("$name")
+        sizes+=("$size")
+      done < <(umbriel outputs --json \
+        | jq -r 'sort_by(.name)[]
+            | select(.enabled and .logical_size.width > 0 and .logical_size.height > 0)
+            | "\(.name) \([(.logical_size.width / (0.8 * 64)), (.logical_size.height / (1.76 * 18))]
+                | [min, 12] | max | floor)"')
+      home=$(umbriel outputs --json | jq -r 'first(.[] | select(.focused) | .name) // empty')
 
-      # Spawn every window up front, through the compositor so they are its
-      # children, not ours. They all open on the focused output, however slowly
-      # ghostty starts; placement happens once they exist, so it never depends
-      # on start-up timing. Window i is sized for output i and titled
+      # Spawn every window up front, through Umbriel so they are its children,
+      # not ours. They all open on the focused output, however slowly ghostty
+      # starts; placement happens once they exist, so it never depends on
+      # start-up timing. Window i is sized for output i and titled
       # "screensaver i" (a fixed --title, which the program can't change),
       # which is how placement finds it.
       for i in "''${!outputs[@]}"; do
@@ -579,10 +506,7 @@ let
           --mouse-hide-while-typing=true
           -e ${lib.getExe screensaverRun} "$dir" "$i"
         )
-        case "$comp" in
-          niri) niri msg action spawn -- "''${cmd[@]}" ;;
-          umbriel) umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")" ;;
-        esac
+        umbriel msg spawn "$(sh_quote_cmd "''${cmd[@]}")"
       done
 
       # Up to 30 s for all of them to map.
@@ -595,48 +519,20 @@ let
 
       # Move window i to output i, found by its title: each was sized for
       # its own output. A window that is already there gets a no-op move.
-      placed=()
       home_id=
-      case "$comp" in
-        niri)
-          for i in "''${!outputs[@]}"; do
-            id=$(niri msg -j windows | jq -r --arg a "$app_id" --arg t "screensaver $i" \
-              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
-            [ -n "$id" ] || continue
-            niri msg action move-window-to-monitor --id "$id" "''${outputs[$i]}"
-            placed+=("$id")
-            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
-          done
-          # A window moved by --id lands as a new column beside that output's
-          # active one, and niri does not scroll the view to it: it sits off to
-          # the side, partly off-screen, with the desktop still showing. Focusing
-          # each one makes it its workspace's active column and scrolls it into
-          # view. Then leave focus on the home output's window, so dismissing
-          # lands you back where you were.
-          for id in "''${placed[@]}"; do niri msg action focus-window --id "$id"; done
-          if [ -n "$home_id" ]; then
-            niri msg action focus-window --id "$home_id"
-          else
-            niri msg action focus-monitor "$home"
-          fi
-          ;;
-        umbriel)
-          for i in "''${!outputs[@]}"; do
-            id=$(umbriel windows --json | jq -r --arg a "$app_id" --arg t "screensaver $i" \
-              'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
-            [ -n "$id" ] || continue
-            ws_idx=$(umbriel workspaces --json | jq -r --arg o "''${outputs[$i]}" \
-              'first(.[] | select(.output == $o and .active) | .index) // 1')
-            umbriel msg window-focus "$id"
-            umbriel msg window-move-to-workspace --index "$ws_idx" --output "''${outputs[$i]}"
-            placed+=("$id")
-            [ "''${outputs[$i]}" != "$home" ] || home_id=$id
-          done
-          if [ -n "$home_id" ]; then
-            umbriel msg window-focus "$home_id"
-          fi
-          ;;
-      esac
+      for i in "''${!outputs[@]}"; do
+        id=$(umbriel windows --json | jq -r --arg a "$app_id" --arg t "screensaver $i" \
+          'first(.[] | select(.app_id == $a and .title == $t) | .id) // empty')
+        [ -n "$id" ] || continue
+        ws_idx=$(umbriel workspaces --json | jq -r --arg o "''${outputs[$i]}" \
+          'first(.[] | select(.output == $o and .active) | .index) // 1')
+        umbriel msg window-focus "$id"
+        umbriel msg window-move-to-workspace --index "$ws_idx" --output "''${outputs[$i]}"
+        [ "''${outputs[$i]}" != "$home" ] || home_id=$id
+      done
+      if [ -n "$home_id" ]; then
+        umbriel msg window-focus "$home_id"
+      fi
 
       echo "''${#windows[@]}" > "$dir/count"
     '';
