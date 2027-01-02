@@ -371,10 +371,10 @@ it with `git revert` so the repo and running generation stay in sync.
 7. **Secure Boot is a separate project.** See `secure-boot.md`. Get the
    encrypted system booting reliably first, then enable lanzaboote. Never
    flip Secure Boot ON in BIOS before keys are enrolled.
-8. **Don't reference this repo as a flake input.** It would force a token
-   into `nix.settings.access-tokens` (a committed credential leak), and the
+8. **Don't reference this repo as a flake input of its own hosts.** The
    `github:` fetch wouldn't include your local `hardware-configuration.nix`.
-   Always build from the local clone.
+   Always build from the local clone. (Other flakes importing the exported
+   `nixosModules` is fine: the repo is public, so no token is involved.)
 9. **Noctalia config is declarative (v5).** `programs.noctalia.settings` in
    `home.nix` renders `~/.config/noctalia/config.toml`, which the module
    validates at build time and the shell treats as a read-only base — so no
