@@ -1,6 +1,6 @@
 # nixos-setup
 
-> An opinionated, reproducible Linux desktop, declared in one NixOS flake.
+> A keyboard-driven, local-first Linux desktop for developers, declared in one NixOS flake.
 
 A daily-driven NixOS desktop with every choice made and explained in comments: niri + Umbriel scrolling tilers, Noctalia v5 as the single shell (bar, launcher, menus, lock, greeter), local Ollama and offline dictation, USBGuard and canary tripwires, restic backups, and per-project devShells. Nothing is hand-edited; the machine rebuilds from git. Runs on a Framework 13 AMD laptop, and the same flake manages a headless server (hosts auto-discovered from `hosts/`). Reusable NixOS modules (`outpost`, `canary`, `impermanence`) have VM tests. MIT licensed (wallpapers excluded). It is not a framework and exports no `nixosModules`: borrow modules by path or use the devShell templates.
 
