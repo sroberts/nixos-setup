@@ -313,10 +313,9 @@
       );
 
       # Flake checks run by `nix flake check` and CI: formatting + static
-      # analysis (nixfmt, statix, deadnix) on every system, plus NixOS VM
-      # integration tests for the canary and Outpost modules (#221). Umbriel
-      # config validation runs at build time via modules/umbriel-validate.nix
-      # (not here, so CI doesn't compile niri/noctalia/umbriel from source).
+      # analysis (nixfmt, statix, deadnix), Luau static typecheck for local
+      # Noctalia plugins against pinned `noctalia.d.luau` (#295), and NixOS VM
+      # integration tests for canary, Outpost, and impermanence (#221, #211).
       checks = lib.genAttrs systems (
         system:
         let
@@ -324,6 +323,17 @@
         in
         {
           formatting = treefmtEval.${system}.config.build.check self;
+          noctalia-plugins =
+            pkgs.runCommand "noctalia-plugins-luau-check"
+              {
+                nativeBuildInputs = [ pkgs.luau-lsp ];
+              }
+              ''
+                luau-lsp analyze \
+                  --defs="${inputs.noctalia-official-plugins}/noctalia.d.luau" \
+                  ${./assets/noctalia-plugins}
+                touch "$out"
+              '';
           canary-test = import ./tests/canary.nix { inherit pkgs; };
           outpost-test = import ./tests/outpost.nix { inherit pkgs; };
           impermanence-test = import ./tests/impermanence.nix { inherit pkgs inputs; };

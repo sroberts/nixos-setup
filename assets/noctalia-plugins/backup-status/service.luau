@@ -205,7 +205,7 @@ local function startPoll(forceJournal: boolean?)
       prevSnapshotId = lastSnapshotId
     end
 
-    local update: { [string]: any } = {
+    local snapshot: { [string]: any } = {
       mounted = mounted,
       disk = disk,
       running = isRunning,
@@ -223,9 +223,9 @@ local function startPoll(forceJournal: boolean?)
       mount_path = mountPath,
     }
     if clearTriggerErr or forceJournal == true then
-      update.trigger_error = ""
+      snapshot.trigger_error = ""
     end
-    publish(update)
+    publish(snapshot)
   end
 
   local function runAsync(argv: { string }, onResult: (any) -> ())
