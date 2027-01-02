@@ -7,6 +7,7 @@ Every PR **must** add a concise entry under `## [Unreleased]` (or the current da
 ## [Unreleased]
 
 ### Added
+- **YubiKey `pam_u2f` elevation fallback (`#290`)** (`profiles/desktop/security.nix`, `home/activation.nix`, `CLAUDE.md`): wired `pam_u2f` (`sufficient`, `cue`, `nouserok`, root-owned `/etc/u2f_mappings`) on `sudo`, `su`, and `polkit-1` (explicitly off on `login` to preserve GNOME keyring unlock) and installed `pamu2fcfg`.
 - **First-class YubiKey support (`#289`)** (`profiles/desktop/security.nix`, `profiles/desktop/default.nix`, `CLAUDE.md`): enabled `services.pcscd`, `yubikey-personalization` udev rules, and `programs.yubikey-touch-detector` (`libnotify = true` for Noctalia touch prompts), and installed `yubikey-manager` (`ykman`) and `age-plugin-yubikey`.
 - **`sched_ext` desktop CPU scheduler (`#288`)** (`profiles/desktop/boot-power.nix`, `CLAUDE.md`): enabled `services.scx-loader` with `scx_bpfland` on kernel 6.18 LTS (`CONFIG_SCHED_CLASS_EXT=y`) to keep Wayland/audio responsive during heavy Nix and Ollama workloads.
 - **Proactive OOM protection (`#287`)** (`profiles/desktop/boot-power.nix`): enabled `services.earlyoom` (with desktop notifications, hibernation-swap-aware thresholds that fire as soon as zram overflows into disk swap, and `--avoid`/`--prefer` rules protecting Umbriel/niri/Noctalia/PipeWire/Ghostty).
