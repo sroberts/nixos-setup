@@ -1,6 +1,7 @@
 # Bootloader, silent Plymouth boot, zramSwap, ananicy-cpp, hibernation/lid
 # policy, firmware updates, and power-profiles-daemon.
 {
+  inputs,
   lib,
   pkgs,
   ...
@@ -22,9 +23,17 @@
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Silent graphical boot: vendor logo + Plymouth LUKS passphrase prompt
-  # transitioning smoothly into noctalia-greeter without scrolling kernel text.
-  boot.plymouth.enable = true;
+  # Silent graphical boot: Noctalia-themed Plymouth splash + LUKS passphrase
+  # prompt transitioning smoothly into noctalia-greeter without scrolling
+  # kernel text (#283).
+  boot.plymouth = {
+    enable = true;
+    theme = "noctalia";
+    themePackages = [
+      inputs.noctalia-plymouth.packages.${pkgs.stdenv.hostPlatform.system}.default
+    ];
+    font = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
+  };
   boot.consoleLogLevel = 3;
   boot.kernelParams = [
     "quiet"
