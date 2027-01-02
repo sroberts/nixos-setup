@@ -1,0 +1,240 @@
+{
+  "_comment": "Sorts what site/software.nix finds installed into the software pages. Every installed package must appear exactly once: in a page group, in custom, or in hide. Anything unsorted, or listed here but no longer installed, fails the site build (and nix flake check). Notes replace or follow a package's own description. files links an entry to the repo file that configures it, where the config can't tell (home packages) or tells the wrong file; descriptions replace a package's upstream description.",
+  "pages": {
+    "apps": {
+      "Desktop": [
+        "umbriel",
+        "noctalia",
+        "ghostty",
+        "luciole"
+      ],
+      "Browsers": [
+        "chromium",
+        "firefox"
+      ],
+      "Writing and code": [
+        "zed-editor",
+        "obsidian",
+        "typora"
+      ],
+      "Chat and calls": [
+        "slack",
+        "signal-desktop",
+        "discord",
+        "zoom"
+      ],
+      "AI": [
+        "hermes-desktop",
+        "herdr-app",
+        "antigravity-hub"
+      ],
+      "Utilities": [
+        "1password",
+        "localsend",
+        "cyberchef",
+        "spotify"
+      ]
+    },
+    "tuis": {
+      "Editors, files and code": [
+        "neovim",
+        "lazygit",
+        "lazydocker",
+        "jjui",
+        "yazi"
+      ],
+      "Coding agents": [
+        "crush",
+        "antigravity-cli"
+      ],
+      "System": [
+        "btop",
+        "framework-tool-tui",
+        "cava"
+      ],
+      "Network": [
+        "wishlist"
+      ]
+    },
+    "clis": {
+      "Shell": [
+        "zsh",
+        "starship",
+        "atuin",
+        "zoxide",
+        "fzf",
+        "eza",
+        "bat",
+        "direnv",
+        "mise",
+        "fastfetch",
+        "figlet"
+      ],
+      "Search and data": [
+        "ripgrep",
+        "fd",
+        "jq",
+        "jsongrep",
+        "qq",
+        "q-text-as-data",
+        "glow",
+        "gum",
+        "typst"
+      ],
+      "Code and builds": [
+        "git",
+        "jujutsu",
+        "gh",
+        "gcc-wrapper",
+        "gnumake",
+        "railway",
+        "playdate-sdk",
+        "uv"
+      ],
+      "Nix": [
+        "nh",
+        "nix-output-monitor",
+        "nvd",
+        "deploy-rs",
+        "comma-with-db",
+        "nix-index-with-full-db",
+        "nix-ld"
+      ],
+      "AI": [
+        "claude-code-remote-control",
+        "anthropic-cli",
+        "hermes-agent",
+        "herdr-core",
+        "tally",
+        "voxtype"
+      ],
+      "Security and backups": [
+        "restic",
+        "1password-cli",
+        "yubikey-manager",
+        "age-plugin-yubikey",
+        "yara-x",
+        "cryptsetup"
+      ],
+      "Network": [
+        "curl",
+        "wget",
+        "mosh"
+      ],
+      "Wayland plumbing": [
+        "wl-clipboard",
+        "brightnessctl",
+        "playerctl",
+        "gpu-screen-recorder",
+        "swayidle",
+        "unzip"
+      ]
+    }
+  },
+  "custom": [
+    "pbcopy",
+    "pbpaste",
+    "canary-setup",
+    "canary-status",
+    "canary-test"
+  ],
+  "hide": [
+    "glib",
+    "shared-mime-info",
+    "nix-zsh-completions",
+    "adw-gtk3",
+    "adwaita-icon-theme",
+    "tomlplusplus",
+    "pam_u2f",
+    "usage",
+    "man-db"
+  ],
+  "notes": {
+    "umbriel": "The compositor. Its config is validated while Nix builds it",
+    "noctalia": "Runs as a systemd user unit, so a rebuild never leaves a stale bar behind",
+    "ghostty": "The terminal, and the window every screensaver runs in",
+    "chromium": "Also runs every declared web app in its own window",
+    "1password": "Owns credentials; Chromium's password manager is off by policy",
+    "localsend": "Its firewall port opens only while it runs, through localsend-share",
+    "cyberchef": "The offline build, opened from the launcher",
+    "claude-code-remote-control": "Claude Code, started with remote control on",
+    "voxtype": "Hold Right Ctrl to dictate. Parakeet runs offline on the CPU",
+    "mise": "Global fallback toolchains; a project's devShell wins inside the project",
+    "direnv": "Loads each project's devShell on cd",
+    "nh": "nh os switch rebuilds with a package diff before it asks for sudo",
+    "comma-with-db": "Run any nixpkgs binary without installing it: , <cmd>",
+    "nix-index-with-full-db": "Prebuilt package index behind command-not-found and comma",
+    "restic": "Hourly to a USB drive, daily over Tailscale",
+    "swayidle": "Kept for one job: lock before a sleep the shell didn't start",
+    "pbcopy": "wl-copy under its macOS name",
+    "pbpaste": "wl-paste --no-newline under its macOS name",
+    "voxtype-parakeet-model": "The Parakeet TDT 0.6b v3 speech model for dictation, each file pinned to one Hugging Face commit",
+    "zoom": "Set to native Wayland, with PipeWire screen sharing",
+    "antigravity-hub": "Runs natively on Wayland, and opens on Umbriel's wide workspace",
+    "atuin": "Ctrl-R searches a local SQLite history, with secrets filtered and sync off",
+    "jujutsu": "Uses the same identity and editor as Git",
+    "yazi": "y opens it and drops you in the folder you left; themed from the wallpaper",
+    "uv": "Installed declaratively so uvx works for GUI apps and MCP servers too"
+  },
+  "descriptions": {
+    "noctalia": "Wayland desktop shell: bar, launcher, menus, notifications, lock screen and greeter",
+    "ghostty": "Native, GPU-accelerated terminal emulator",
+    "luciole": "Native Wayland file manager built on Noctalia's rendering and controls, in development",
+    "zed-editor": "Multiplayer code editor from the creators of Atom and Tree-sitter",
+    "obsidian": "Knowledge base over a local folder of Markdown files",
+    "slack": "Team chat",
+    "signal-desktop": "End-to-end encrypted messenger",
+    "discord": "Voice and text chat",
+    "zoom": "Video calls",
+    "yazi": "Terminal file manager with image, PDF and archive previews",
+    "atuin": "Shell history in SQLite, with the directory, duration and exit code of every command",
+    "jujutsu": "Version control built around stacked changes, working on Git repos",
+    "uv": "Python package and project manager"
+  },
+  "files": {
+    "umbriel": "home/umbriel.nix",
+    "noctalia": "home/noctalia.nix",
+    "ghostty": "home/shell.nix",
+    "luciole": "home/noctalia.nix",
+    "hermes-desktop": "home/ai.nix",
+    "herdr-app": "home/ai.nix",
+    "cyberchef": "home/packages.nix",
+    "atuin": "home/shell.nix",
+    "jujutsu": "home/shell.nix",
+    "jjui": "home/shell.nix",
+    "yazi": "home/shell.nix",
+    "uv": "home/packages.nix"
+  },
+  "modules": {
+    "canary.nix": "Canarytokens host defense: honeyfiles, login tripwires and an auditd watcher, with every identifying detail randomized on the device",
+    "outpost.nix": "Runs Outpost as a systemd service, with an optional daily backup timer",
+    "voxtype-hotkey.nix": "A sandboxed relay that reads only the push-to-talk key, so the user needs no input group",
+    "impermanence.nix": "Opt-in wipe-on-boot Btrfs root with a declared /persist allowlist",
+    "umbriel-validate.nix": "Checks Umbriel's rendered config at build time"
+  },
+  "hide_services": [
+    "accounts-daemon",
+    "graphical-desktop",
+    "gvfs",
+    "udisks2",
+    "usbmuxd",
+    "upower"
+  ],
+  "service_notes": {
+    "avahi": "mDNS, so hosts resolve as name.local",
+    "openssh": "Key-only SSH, reachable on the tailnet",
+    "usbguard": "Blocks unknown USB devices by default",
+    "ollama": "Local models on the integrated GPU through ROCm",
+    "scx-loader": "The scx_bpfland CPU scheduler, for a responsive desktop under heavy builds",
+    "earlyoom": "Kills the worst memory hog before the system stalls",
+    "ananicy": "Renices background work automatically",
+    "power-profiles-daemon": "power-saver on battery, balanced on AC",
+    "fwupd": "Firmware updates",
+    "pcscd": "Smart card access for YubiKeys",
+    "fstrim": "Weekly SSD TRIM",
+    "pipewire": "Audio and screen sharing",
+    "tailscale": "The tailnet every host joins",
+    "canary": "Canarytokens host defense, inert until sudo canary-setup",
+    "voxtype-hotkey": "The push-to-talk relay for dictation"
+  }
+}

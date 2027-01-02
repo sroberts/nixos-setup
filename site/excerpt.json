@@ -1,0 +1,9 @@
+{
+  "file": "home/noctalia.nix",
+  "show": [
+    ["# Idle escalation, native to Noctalia's idle manager", 4],
+    ["# The sleep step goes through suspendUnlessOnAc", 5],
+    ["# Timeouts below are the BATTERY values", 8],
+    ["hibernate = {", 6]
+  ]
+}

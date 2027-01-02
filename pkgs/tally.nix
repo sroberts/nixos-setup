@@ -33,4 +33,8 @@
     };
     vendorHash = "sha256-RPt6QwkBpr1bntOUQ7/9m/q1JI60DDhBTIc/VBK//N4=";
     subPackages = [ "." ];
+    meta = {
+      description = "Mirrors Herdr agent states to a browser pad, the vibepad app and the vibe-macropad";
+      homepage = "https://github.com/sroberts/tally";
+    };
   }
