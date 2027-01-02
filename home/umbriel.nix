@@ -878,7 +878,7 @@ in
         # Wide workspace apps open at 2/3 of the viewport so browsers, editors,
         # and notes are immediately readable without hitting Mod+R first.
         {
-          match.app_id = "^([Cc]hromium(-browser)?|firefox|dev\\.zed\\.Zed|(md\\.obsidian\\.)?[Oo]bsidian|[Tt]ypora|herdr-app)$";
+          match.app_id = "^([Cc]hromium(-browser)?|firefox|dev\\.zed\\.Zed|(md\\.obsidian\\.)?[Oo]bsidian|[Tt]ypora|herdr-app|[Aa]ntigravity)$";
           default_scrolling_extent = 0.667;
         }
         # Chat / comms apps default to a compact 1/3 ribbon column.

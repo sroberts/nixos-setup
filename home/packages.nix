@@ -72,6 +72,7 @@
     # is the canonical `make` — most upstream Makefiles assume it.
     gcc
     gnumake
+    uv # ships both `uv` and `uvx` on PATH for CLI, GUI apps, and MCP servers (python-build-standalone runs via nix-ld)
 
     # q-text-as-data is packaged in nixpkgs, so we pull it in here instead of
     # via pipx. JFryy/qq is built from source in the `let` above.
